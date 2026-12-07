@@ -17,12 +17,14 @@ class LearnScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.userProfile = const UserProfile(),
+    this.repository,
     this.onTabChanged,
     this.initialTab = 0,
   });
 
   final LearnViewModel viewModel;
   final UserProfile userProfile;
+  final SkillOraRepository? repository;
   final ValueChanged<int>? onTabChanged;
   final int initialTab;
 
@@ -37,6 +39,7 @@ class LearnScreenState extends State<LearnScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'All';
   String? _selectedGoalFolder;
+  bool _folderSearchOpen = false;
 
   int get currentSubTab => _tabIndex;
 
@@ -62,6 +65,7 @@ class LearnScreenState extends State<LearnScreen> {
       _tabIndex = next;
       _searchQuery = '';
       _selectedCategory = 'All';
+      _folderSearchOpen = false;
     });
     widget.onTabChanged?.call(next);
     if (_pageCtrl.hasClients) {
@@ -163,6 +167,7 @@ class LearnScreenState extends State<LearnScreen> {
                                   _tabIndex = idx;
                                   _searchQuery = '';
                                   _selectedCategory = 'All';
+                                  _folderSearchOpen = false;
                                 });
                                 widget.onTabChanged?.call(idx);
                               }
@@ -182,13 +187,23 @@ class LearnScreenState extends State<LearnScreen> {
                                   key: const ValueKey('knowledge'),
                                   vm: vm,
                                   goals: goals,
+                                  userProfile: widget.userProfile,
+                                  repository: widget.repository,
                                   selectedGoalFolder: _selectedGoalFolder,
                                   searchQuery: _searchQuery,
+                                  folderSearchOpen: _folderSearchOpen,
                                   selectedCategory: _selectedCategory,
                                   onSelectGoalFolder: (g) => setState(() {
                                     _selectedGoalFolder = g;
                                     _searchQuery = '';
                                     _selectedCategory = 'All';
+                                    _folderSearchOpen = false;
+                                  }),
+                                  onToggleFolderSearch: () => setState(() {
+                                    _folderSearchOpen = !_folderSearchOpen;
+                                    if (!_folderSearchOpen) {
+                                      _searchQuery = '';
+                                    }
                                   }),
                                   onSearchChanged: (q) =>
                                       setState(() => _searchQuery = q),
@@ -475,20 +490,28 @@ class _CoursesTab extends StatelessWidget {
     super.key,
     required this.vm,
     required this.goals,
+    required this.userProfile,
+    required this.repository,
     required this.selectedGoalFolder,
     required this.searchQuery,
+    required this.folderSearchOpen,
     required this.selectedCategory,
     required this.onSelectGoalFolder,
+    required this.onToggleFolderSearch,
     required this.onSearchChanged,
     required this.onCategorySelected,
   });
 
   final LearnViewModel vm;
   final List<String> goals;
+  final UserProfile userProfile;
+  final SkillOraRepository? repository;
   final String? selectedGoalFolder;
   final String searchQuery;
+  final bool folderSearchOpen;
   final String selectedCategory;
   final ValueChanged<String?> onSelectGoalFolder;
+  final VoidCallback onToggleFolderSearch;
   final ValueChanged<String> onSearchChanged;
   final ValueChanged<String> onCategorySelected;
 
@@ -579,26 +602,30 @@ class _CoursesTab extends StatelessWidget {
                   ),
                 ),
               ),
-              if (scopedCourses.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                StatusPill(
-                  label:
-                      '${scopedCourses.length} ${scopedCourses.length == 1 ? 'course' : 'courses'}',
-                ),
-              ],
+              ClayIconButton(
+                icon: folderSearchOpen
+                    ? Icons.close_rounded
+                    : Icons.search_rounded,
+                size: 38,
+                iconSize: 20,
+                tooltip: folderSearchOpen ? 'Close search' : 'Search courses',
+                onTap: onToggleFolderSearch,
+              ),
             ],
           ),
           const SizedBox(height: 12),
         ],
-        TextField(
-          onChanged: onSearchChanged,
-          decoration: InputDecoration(
-            prefixIcon: const Icon(Icons.search_rounded),
-            hintText: folderTitle != null
-                ? 'Search in $folderTitle...'
-                : 'Search courses and playlists...',
+        if (folderTitle == null || folderSearchOpen) ...[
+          TextField(
+            onChanged: onSearchChanged,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search_rounded),
+              hintText: folderTitle != null
+                  ? 'Search in $folderTitle...'
+                  : 'Search courses and playlists...',
+            ),
           ),
-        ),
+        ],
         if (categories.length > 2) ...[
           const SizedBox(height: 10),
           ClaySegmentedNavbar(
@@ -624,7 +651,14 @@ class _CoursesTab extends StatelessWidget {
             title: 'No Matching Courses',
           )
         else
-          ...filteredCourses.map((c) => _CourseCard(course: c, vm: vm)),
+          ...filteredCourses.map(
+            (c) => _CourseCard(
+              course: c,
+              vm: vm,
+              userProfile: userProfile,
+              repository: repository,
+            ),
+          ),
       ],
     );
   }
@@ -709,38 +743,30 @@ class _GoalCoursesFolderBox extends StatelessWidget {
                     label:
                         '${courses.length} ${courses.length == 1 ? 'course' : 'courses'}',
                   ),
+                  const SizedBox(width: 10),
+                  ProgressRing(
+                    progress: progress,
+                    size: 42,
+                    strokeWidth: 4.2,
+                    child: Text(
+                      '$pct%',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        color: SkillOraColors.primary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: SkillOraColors.textSecondary,
+                  ),
                 ],
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: SkillOraColors.textSecondary,
-                ),
               ],
             ),
-            if (courses.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: LinearProgressBar(
-                      value: progress,
-                      color: SkillOraColors.primary,
-                      height: 6,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '$pct%',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      color: SkillOraColors.primary,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ],
         ),
       ),
@@ -749,10 +775,17 @@ class _GoalCoursesFolderBox extends StatelessWidget {
 }
 
 class _CourseCard extends StatelessWidget {
-  const _CourseCard({required this.course, required this.vm});
+  const _CourseCard({
+    required this.course,
+    required this.vm,
+    required this.userProfile,
+    required this.repository,
+  });
 
   final Course course;
   final LearnViewModel vm;
+  final UserProfile userProfile;
+  final SkillOraRepository? repository;
 
   @override
   Widget build(BuildContext context) {
@@ -774,6 +807,8 @@ class _CourseCard extends StatelessWidget {
               builder: (_) => CourseDetailScreen(
                 courseId: course.id,
                 viewModel: vm,
+                userProfile: userProfile,
+                repository: repository,
               ),
             ),
           );
@@ -802,30 +837,35 @@ class _CourseCard extends StatelessWidget {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              Colors.black.withValues(alpha: 0.05),
-                              Colors.black.withValues(alpha: 0.55),
+                              Colors.transparent,
+                              SkillOraColors.primary.withValues(alpha: 0.14),
+                              SkillOraColors.textPrimary.withValues(alpha: 0.72),
                             ],
                           ),
                         ),
                       ),
-                      Positioned(
-                        top: 10,
-                        left: 12,
-                        child: StatusPill(
-                          label: course.category,
-                          filled: true,
-                        ),
-                      ),
-                      if (course.playlistId != null)
-                        const Positioned(
-                          top: 10,
-                          right: 12,
-                          child: StatusPill(
-                            label: 'Playlist',
-                            icon: Icons.playlist_play_rounded,
-                          ),
-                        ),
                     ],
+                  ),
+                )
+              else
+                Container(
+                  height: 84,
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        SkillOraColors.primary,
+                        SkillOraColors.secondary,
+                      ],
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.ondemand_video_rounded,
+                    color: Colors.white,
+                    size: 32,
                   ),
                 ),
               Padding(
@@ -833,10 +873,8 @@ class _CourseCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (thumbUrl.isEmpty) ...[
-                      StatusPill(label: course.category),
-                      const SizedBox(height: 10),
-                    ],
+                    StatusPill(label: course.category, filled: true),
+                    const SizedBox(height: 8),
                     Text(
                       course.title,
                       style: const TextStyle(
@@ -972,78 +1010,62 @@ class _TextbookCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: clayBoxDecoration(radius: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 54,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: SkillOraColors.surfaceAlt,
-                      borderRadius: BorderRadius.circular(SkillOraRadii.sm),
-                      border: Border.all(color: SkillOraColors.border),
-                    ),
-                    child: const Icon(Icons.menu_book_rounded,
-                        color: SkillOraColors.primary, size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          book.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${book.subject}  •  Page ${book.currentPage} of ${book.totalPages}',
-                          style: const TextStyle(
-                            color: SkillOraColors.textSecondary,
-                            fontSize: 12.5,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete Book',
-                    onPressed: () => vm.deleteTextbook(book),
-                    icon: const Icon(Icons.delete_outline,
-                        color: SkillOraColors.textTertiary, size: 20),
-                  ),
-                ],
+              Container(
+                width: 44,
+                height: 54,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: SkillOraColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(SkillOraRadii.sm),
+                  border: Border.all(color: SkillOraColors.border),
+                ),
+                child: const Icon(Icons.menu_book_rounded,
+                    color: SkillOraColors.primary, size: 22),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: LinearProgressBar(
-                      value: book.progress,
-                      color: SkillOraColors.primary,
-                      height: 6,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      book.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    '$pct%',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: SkillOraColors.primary,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                    const SizedBox(height: 3),
+                    Text(
+                      '${book.subject}  •  Page ${book.currentPage} of ${book.totalPages}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: SkillOraColors.textSecondary,
+                        fontSize: 12.5,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ProgressRing(
+                progress: book.progress,
+                size: 46,
+                strokeWidth: 4.5,
+                child: Text(
+                  '$pct%',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: SkillOraColors.primary,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
-                ],
+                ),
               ),
             ],
           ),

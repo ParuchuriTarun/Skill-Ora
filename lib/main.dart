@@ -241,6 +241,15 @@ class _SkillOraShellState extends State<SkillOraShell>
     if (!mounted) return;
     _baselineSatisfiedBadges = satisfied;
     _badgesArmed = true;
+
+    // Permanently persist any already-satisfied badges so they never disappear later.
+    var synced = widget.profile;
+    for (final badgeId in satisfied) {
+      synced = synced.withBadgeUnlocked(badgeId);
+    }
+    if (synced.unlockedBadges.length > widget.profile.unlockedBadges.length) {
+      await widget.onProfileUpdated(synced);
+    }
     _syncCloudState();
   }
 
@@ -284,28 +293,36 @@ class _SkillOraShellState extends State<SkillOraShell>
     final satisfied = await _computeSatisfiedBadges();
     if (!mounted) return;
 
-    final p = widget.profile;
+    var p = widget.profile;
+    SkillBadge? badgeToCelebrate;
     for (final badge in kSkillOraBadges) {
       if (badge.id == 'started') continue;
       if (satisfied.contains(badge.id) &&
-          !_baselineSatisfiedBadges.contains(badge.id) &&
-          !p.hasBadge(badge.id) &&
-          !_celebratedBadges.contains(badge.id)) {
-        _celebratedBadges.add(badge.id);
-        _showingBadgeDialog = true;
-        try {
-          await widget.onProfileUpdated(p.withBadgeUnlocked(badge.id));
-          if (mounted) {
-            await showBadgeCelebrationDialog(
-              context,
-              badge: badge,
-              isNewUnlock: true,
-            );
-          }
-        } finally {
-          _showingBadgeDialog = false;
+          !p.hasBadge(badge.id)) {
+        p = p.withBadgeUnlocked(badge.id);
+        if (!_baselineSatisfiedBadges.contains(badge.id) &&
+            !_celebratedBadges.contains(badge.id) &&
+            badgeToCelebrate == null) {
+          _celebratedBadges.add(badge.id);
+          badgeToCelebrate = badge;
         }
-        break;
+      }
+    }
+
+    if (p.unlockedBadges.length > widget.profile.unlockedBadges.length) {
+      await widget.onProfileUpdated(p);
+    }
+    if (badgeToCelebrate != null && mounted) {
+      _showingBadgeDialog = true;
+      try {
+        await showBadgeCelebrationDialog(
+          context,
+          badge: badgeToCelebrate,
+          splashyConfig: p.splashyConfig,
+          isNewUnlock: true,
+        );
+      } finally {
+        _showingBadgeDialog = false;
       }
     }
   }
@@ -412,6 +429,7 @@ class _SkillOraShellState extends State<SkillOraShell>
               key: _learnKey,
               viewModel: _learnVm,
               userProfile: widget.profile,
+              repository: widget.repository,
               onTabChanged: (t) => _learnSubTab.value = t,
             ),
           ),

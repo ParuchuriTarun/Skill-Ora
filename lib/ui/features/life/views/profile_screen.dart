@@ -166,7 +166,8 @@ class ProfileTabContentState extends State<ProfileTabContent> {
   }
 
   void _syncFromProfile(UserProfile p) {
-    _currentProfile = p;
+    final merged = {..._currentProfile.unlockedBadges, ...p.unlockedBadges};
+    _currentProfile = p.copyWith(unlockedBadges: merged.toList());
     if (_nameCtrl.text != p.name) _nameCtrl.text = p.name;
     if (_phoneCtrl.text != p.phoneNumber) _phoneCtrl.text = p.phoneNumber;
     _countryIso = p.countryIso;

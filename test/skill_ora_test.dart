@@ -19,6 +19,7 @@ import 'package:skill_ora/domain/models/textbook.dart';
 import 'package:skill_ora/ui/core/app_theme.dart';
 import 'package:skill_ora/ui/core/widgets/badge_celebration_dialog.dart';
 import 'package:skill_ora/ui/core/widgets/friends_dialog.dart';
+import 'package:skill_ora/ui/core/widgets/lesson_celebration_dialog.dart';
 import 'package:skill_ora/ui/core/widgets/progress_ring.dart';
 import 'package:skill_ora/ui/core/widgets/semi_circular_gauge.dart';
 import 'package:skill_ora/ui/core/widgets/skill_badge_emblem.dart';
@@ -1840,7 +1841,202 @@ var ytInitialData = {
 
       expect(find.text('Friend request sent to Priya!'), findsOneWidget);
     });
+
+    test('Unlocked badges stay persisted permanently and turso:// URL normalizes',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _InMemoryTestRepository();
+      await repo.saveUserProfile(
+        const UserProfile(
+          onboardingCompleted: true,
+          name: 'Tarun',
+          unlockedBadges: ['started', 'goals', 'walker'],
+        ),
+      );
+
+      // Even saving a profile with an empty badge list must preserve earned badges.
+      await repo.saveUserProfile(
+        const UserProfile(
+          onboardingCompleted: true,
+          name: 'Tarun',
+          unlockedBadges: [],
+        ),
+      );
+      final loaded = await repo.loadUserProfile();
+      expect(loaded.unlockedBadges, containsAll(['started', 'goals', 'walker']));
+
+      final turso = TursoService(
+        databaseUrl: 'turso://skill-ora-tarun123.aws-ap-south-1.turso.io',
+        authToken: 'tok',
+      );
+      expect(
+        turso.endpointUrl,
+        'https://skill-ora-tarun123.aws-ap-south-1.turso.io/v2/pipeline',
+      );
+    });
+
+    testWidgets(
+        'Courses goal boxes, textbook cards, Duolingo path, and Splashy/streak celebrations render cleanly',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _SeededLearnTestRepository();
+      final learnVm = LearnViewModel(repository: repo);
+      await learnVm.load();
+
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const profile = UserProfile(
+        onboardingCompleted: true,
+        name: 'Tarun',
+        goal: 'Master Flutter',
+        splashyConfig: SplashyConfig(colorKey: 'violet', accessory: 'crown'),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: LearnScreen(
+            viewModel: learnVm,
+            userProfile: profile,
+            repository: repo,
+          ),
+        ),
+      );
+      await pumpFrames(tester, 8);
+
+      // Textbook card has circular ProgressRing and no delete button.
+      expect(find.byTooltip('Delete Book'), findsNothing);
+      expect(find.text('50%'), findsOneWidget);
+      expect(find.byType(ProgressRing), findsOneWidget);
+
+      // Switch to Knowledge: goal box shows circular progress instead of '>'.
+      await tester.tap(find.text('Knowledge'));
+      await pumpFrames(tester, 8);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      expect(find.text('50%'), findsOneWidget);
+
+      // Tap goal box -> search is an icon button replacing '1 course', no Playlist tag.
+      await tester.tap(find.text('Master Flutter'));
+      await pumpFrames(tester, 8);
+      expect(find.text('1 course'), findsNothing);
+      expect(find.text('Playlist'), findsNothing);
+      expect(find.byTooltip('Search courses'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Search courses'));
+      await pumpFrames(tester, 4);
+      expect(find.text('Search in Master Flutter...'), findsOneWidget);
+
+      // Open course detail -> Duolingo path, bottom-right +, no top progress bar or Add Video One by One.
+      await tester.tap(find.text('Flutter Bootcamp'));
+      await pumpFrames(tester, 8);
+      expect(find.byKey(const ValueKey('course_add_video_fab')), findsOneWidget);
+      expect(find.text('Add Video One by One'), findsNothing);
+      expect(find.textContaining('Videos Watched'), findsNothing);
+      expect(find.text('START'), findsOneWidget);
+      expect(find.byType(FloatingSplashy), findsAtLeastNWidgets(1));
+
+      learnVm.dispose();
+    });
+
+    testWidgets(
+        'Per-video custom Splashy celebration and daily streak dialogs render cleanly',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () => showLessonCelebrationDialog(
+                    ctx,
+                    videoIndex: 1,
+                    videoTitle: 'Widgets Deep Dive',
+                    splashyConfig: const SplashyConfig(
+                      colorKey: 'violet',
+                      accessory: 'crown',
+                    ),
+                    streakDays: 4,
+                    isFirstToday: true,
+                    nowOverride: DateTime(2026, 12, 7),
+                  ),
+                  child: const Text('Celebrate'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Celebrate'));
+      await pumpFrames(tester, 8);
+      expect(find.text('You Won This Lesson!'), findsOneWidget);
+      expect(find.text('Claim Daily Streak'), findsOneWidget);
+
+      await tester.tap(find.text('Claim Daily Streak'));
+      await pumpFrames(tester, 8);
+      expect(find.text('4 Day Streak!'), findsOneWidget);
+    });
   });
+}
+
+class _SeededLearnTestRepository extends SkillOraRepository {
+  _SeededLearnTestRepository()
+      : super(
+          databaseService: DatabaseService(),
+          nativeBridge: NativeBridgeService(),
+          youTubeService: YouTubeService(),
+        );
+
+  @override
+  Future<List<Course>> getCourses() async => [
+        const Course(
+          id: 'c_seeded',
+          title: 'Flutter Bootcamp',
+          category: 'Study',
+          goalName: 'Master Flutter',
+          playlistId: 'PL123',
+          createdAtMs: 1000,
+          videos: [
+            CourseVideo(
+              id: 'v1',
+              courseId: 'c_seeded',
+              title: 'Intro Setup',
+              youtubeUrl: 'https://youtu.be/abc',
+              youtubeVideoId: 'abc',
+              orderIndex: 0,
+              isCompleted: true,
+            ),
+            CourseVideo(
+              id: 'v2',
+              courseId: 'c_seeded',
+              title: 'Widgets Deep Dive',
+              youtubeUrl: 'https://youtu.be/def',
+              youtubeVideoId: 'def',
+              orderIndex: 1,
+              isCompleted: false,
+            ),
+          ],
+        ),
+      ];
+
+  @override
+  Future<List<Textbook>> getTextbooks() async => [
+        const Textbook(
+          id: 'b_seeded',
+          title: 'Clean Architecture',
+          subject: 'Engineering',
+          filePath: '/tmp/clean.pdf',
+          fileName: 'clean.pdf',
+          totalPages: 100,
+          currentPage: 50,
+          addedAtMs: 1000,
+        ),
+      ];
 }
 
 class _FakeTursoService extends TursoService {

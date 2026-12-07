@@ -58,6 +58,8 @@ class TursoService {
     if (u.isEmpty) return '';
     if (u.startsWith('libsql://')) {
       u = 'https://${u.substring('libsql://'.length)}';
+    } else if (u.startsWith('turso://')) {
+      u = 'https://${u.substring('turso://'.length)}';
     }
     while (u.endsWith('/')) {
       u = u.substring(0, u.length - 1);

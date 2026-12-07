@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import '../../../../data/repositories/skill_ora_repository.dart';
 import '../../../../domain/models/course.dart';
+import '../../../../domain/models/customization.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/widgets/clay_widgets.dart';
+import '../../../core/widgets/lesson_celebration_dialog.dart';
 import '../../../core/widgets/progress_ring.dart';
 import '../../../core/widgets/skill_ora_loader.dart';
 import '../view_models/learn_view_model.dart';
@@ -16,11 +19,17 @@ class VideoSessionScreen extends StatefulWidget {
     required this.courseId,
     required this.videoId,
     required this.viewModel,
+    this.videoIndex = 0,
+    this.userProfile,
+    this.repository,
   });
 
   final String courseId;
   final String videoId;
   final LearnViewModel viewModel;
+  final int videoIndex;
+  final UserProfile? userProfile;
+  final SkillOraRepository? repository;
 
   @override
   State<VideoSessionScreen> createState() => _VideoSessionScreenState();
@@ -130,16 +139,40 @@ class _VideoSessionScreenState extends State<VideoSessionScreen> {
       _isPlaying = true;
       _playerLoading = true;
     });
+  }
 
-    // Silently record progress as watched when played
-    if (!v.isCompleted) {
-      widget.viewModel.saveVideoSessionNotes(
-        video: v,
-        notes: _notesCtrl.text,
-        understandingRating: _rating,
-        markCompleted: true,
-      );
+  Future<void> _celebrateCompletion(CourseVideo video,
+      {required bool wasCompletedBefore}) async {
+    if (wasCompletedBefore) return;
+    bool wasActiveToday = false;
+    var streakDays = 1;
+    final repo = widget.repository;
+    if (repo != null) {
+      final beforeStreak = await repo.loadStreakInfo();
+      wasActiveToday = beforeStreak.activeToday;
     }
+
+    await widget.viewModel.saveVideoSessionNotes(
+      video: video,
+      notes: _notesCtrl.text,
+      understandingRating: _rating,
+      markCompleted: true,
+    );
+
+    if (repo != null) {
+      final afterStreak = await repo.loadStreakInfo();
+      streakDays = afterStreak.currentDays;
+    }
+
+    if (!mounted) return;
+    await showLessonCelebrationDialog(
+      context,
+      videoIndex: widget.videoIndex,
+      videoTitle: video.title,
+      splashyConfig: widget.userProfile?.splashyConfig ?? const SplashyConfig(),
+      streakDays: streakDays,
+      isFirstToday: !wasActiveToday,
+    );
   }
 
   @override
@@ -151,12 +184,17 @@ class _VideoSessionScreenState extends State<VideoSessionScreen> {
   Future<void> _saveNotes({bool showFeedback = true}) async {
     final v = _video;
     if (v == null) return;
+    final wasCompleted = v.isCompleted;
     HapticFeedback.lightImpact();
+    if (!wasCompleted && showFeedback) {
+      await _celebrateCompletion(v, wasCompletedBefore: false);
+      return;
+    }
     await widget.viewModel.saveVideoSessionNotes(
       video: v,
       notes: _notesCtrl.text,
       understandingRating: _rating,
-      markCompleted: true,
+      markCompleted: v.isCompleted,
     );
     if (showFeedback && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -479,7 +517,11 @@ class _VideoSessionScreenState extends State<VideoSessionScreen> {
                   child: FilledButton.icon(
                     onPressed: () => _saveNotes(),
                     icon: const Icon(Icons.check_rounded),
-                    label: const Text('Save Notes & Clarity'),
+                    label: Text(
+                      v.isCompleted
+                          ? 'Save Notes & Clarity'
+                          : 'Complete Lesson & Save',
+                    ),
                   ),
                 ),
               ],

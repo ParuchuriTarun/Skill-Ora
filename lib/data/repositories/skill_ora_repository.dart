@@ -171,7 +171,9 @@ class UserProfile {
       hiddenOverviewGoals: hiddenOverviewGoals ?? this.hiddenOverviewGoals,
       setupPermanentlyDone:
           setupPermanentlyDone ?? this.setupPermanentlyDone,
-      unlockedBadges: unlockedBadges ?? this.unlockedBadges,
+      unlockedBadges: unlockedBadges == null
+          ? this.unlockedBadges
+          : List.unmodifiable({...this.unlockedBadges, ...unlockedBadges}),
       avatarConfig: avatarConfig ?? this.avatarConfig,
       splashyConfig: splashyConfig ?? this.splashyConfig,
     );
@@ -805,9 +807,15 @@ class SkillOraRepository {
       'user_setup_permanently_done',
       profile.setupPermanentlyDone,
     );
+    final existingBadges =
+        prefs.getStringList('user_unlocked_badges') ?? const <String>[];
+    final mergedBadges = <String>{
+      ...existingBadges,
+      ...profile.unlockedBadges,
+    }.toList(growable: false);
     await prefs.setStringList(
       'user_unlocked_badges',
-      profile.unlockedBadges,
+      mergedBadges,
     );
     await prefs.setString(
       'user_avatar_config_json',
