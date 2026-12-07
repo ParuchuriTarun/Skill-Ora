@@ -67,9 +67,16 @@ jobs:
           echo "build_number=$BUILD_NUM" >> "$GITHUB_OUTPUT"
 
       - name: Build release APK
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
           chmod +x android/gradlew || true
-          flutter build apk --release --build-name="${{ steps.version.outputs.build_name }}" --build-number="${{ steps.version.outputs.build_number }}"
+          DART_DEFINES=""
+          if [ -n "$TURSO_DATABASE_URL" ] && [ -n "$TURSO_AUTH_TOKEN" ]; then
+            DART_DEFINES="--dart-define=TURSO_DATABASE_URL=$TURSO_DATABASE_URL --dart-define=TURSO_AUTH_TOKEN=$TURSO_AUTH_TOKEN"
+          fi
+          flutter build apk --release --build-name="${{ steps.version.outputs.build_name }}" --build-number="${{ steps.version.outputs.build_number }}" $DART_DEFINES
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

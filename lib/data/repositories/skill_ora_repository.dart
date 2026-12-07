@@ -13,6 +13,8 @@ import '../services/youtube_service.dart';
 
 class UserProfile {
   const UserProfile({
+    this.userId = '',
+    this.friendCode = '',
     this.onboardingCompleted = false,
     this.countryIso = '',
     this.phoneNumber = '',
@@ -27,6 +29,8 @@ class UserProfile {
     this.splashyConfig = const SplashyConfig(),
   });
 
+  final String userId;
+  final String friendCode;
   final bool onboardingCompleted;
   final String countryIso; // ISO 3166-1 alpha-2, e.g. 'IN'
   final String phoneNumber;
@@ -139,6 +143,8 @@ class UserProfile {
   }
 
   UserProfile copyWith({
+    String? userId,
+    String? friendCode,
     bool? onboardingCompleted,
     String? countryIso,
     String? phoneNumber,
@@ -153,6 +159,8 @@ class UserProfile {
     SplashyConfig? splashyConfig,
   }) {
     return UserProfile(
+      userId: userId ?? this.userId,
+      friendCode: friendCode ?? this.friendCode,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       countryIso: countryIso ?? this.countryIso,
       phoneNumber: phoneNumber ?? this.phoneNumber,
@@ -730,7 +738,29 @@ class SkillOraRepository {
       } catch (_) {}
     }
 
+    var userId = prefs.getString('user_id') ?? '';
+    if (userId.isEmpty) {
+      final rand = math.Random.secure().nextInt(0xFFFFFF);
+      userId =
+          'u_${DateTime.now().millisecondsSinceEpoch}_${rand.toRadixString(36)}';
+      await prefs.setString('user_id', userId);
+    }
+
+    var friendCode = prefs.getString('user_friend_code') ?? '';
+    if (friendCode.isEmpty) {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      final rng = math.Random.secure();
+      final suffix = List.generate(
+        4,
+        (_) => alphabet[rng.nextInt(alphabet.length)],
+      ).join();
+      friendCode = 'ORA-$suffix';
+      await prefs.setString('user_friend_code', friendCode);
+    }
+
     return UserProfile(
+      userId: userId,
+      friendCode: friendCode,
       onboardingCompleted: prefs.getBool('user_onboarding_done') ?? false,
       countryIso: prefs.getString('user_country_iso') ?? '',
       phoneNumber: prefs.getString('user_phone') ?? '',
@@ -751,6 +781,12 @@ class SkillOraRepository {
 
   Future<void> saveUserProfile(UserProfile profile) async {
     final prefs = await SharedPreferences.getInstance();
+    if (profile.userId.isNotEmpty) {
+      await prefs.setString('user_id', profile.userId);
+    }
+    if (profile.friendCode.isNotEmpty) {
+      await prefs.setString('user_friend_code', profile.friendCode);
+    }
     await prefs.setBool('user_onboarding_done', profile.onboardingCompleted);
     await prefs.setString('user_country_iso', profile.countryIso);
     await prefs.setString('user_phone', profile.phoneNumber);
@@ -781,5 +817,27 @@ class SkillOraRepository {
       'user_splashy_config_json',
       jsonEncode(profile.splashyConfig.toMap()),
     );
+  }
+
+  /// Exports local SQLite study data as a compact JSON map for Turso cloud backup.
+  Future<Map<String, dynamic>> buildCloudBackupPayload() async {
+    final courses = await getCourses();
+    final textbooks = await getTextbooks();
+    final tasks = await getTasks();
+    final alarms = await getAlarms();
+    final focus = await getFocusSessions();
+    return {
+      'courses': [
+        for (final c in courses)
+          {
+            ...c.toMap(),
+            'videos': [for (final v in c.videos) v.toMap()],
+          },
+      ],
+      'textbooks': [for (final t in textbooks) t.toMap()],
+      'tasks': [for (final t in tasks) t.toMap()],
+      'alarms': [for (final a in alarms) a.toMap()],
+      'focusSessions': [for (final f in focus) f.toMap()],
+    };
   }
 }

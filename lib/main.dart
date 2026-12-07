@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'data/repositories/skill_ora_repository.dart';
 import 'data/services/database_service.dart';
 import 'data/services/native_bridge_service.dart';
+import 'data/services/turso_service.dart';
 import 'data/services/update_service.dart';
 import 'data/services/youtube_service.dart';
 import 'domain/models/customization.dart';
@@ -42,7 +43,14 @@ void main() {
     youTubeService: YouTubeService(),
   );
   final updateService = UpdateService(nativeBridge: nativeBridge);
-  runApp(SkillOraApp(repository: repository, updateService: updateService));
+  final tursoService = TursoService();
+  runApp(
+    SkillOraApp(
+      repository: repository,
+      updateService: updateService,
+      tursoService: tursoService,
+    ),
+  );
 }
 
 class SkillOraApp extends StatelessWidget {
@@ -50,10 +58,12 @@ class SkillOraApp extends StatelessWidget {
     super.key,
     required this.repository,
     required this.updateService,
+    this.tursoService,
   });
 
   final SkillOraRepository repository;
   final UpdateService updateService;
+  final TursoService? tursoService;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +74,7 @@ class SkillOraApp extends StatelessWidget {
       home: SkillOraRoot(
         repository: repository,
         updateService: updateService,
+        tursoService: tursoService,
       ),
     );
   }
@@ -74,10 +85,12 @@ class SkillOraRoot extends StatefulWidget {
     super.key,
     required this.repository,
     required this.updateService,
+    this.tursoService,
   });
 
   final SkillOraRepository repository;
   final UpdateService updateService;
+  final TursoService? tursoService;
 
   @override
   State<SkillOraRoot> createState() => _SkillOraRootState();
@@ -147,6 +160,7 @@ class _SkillOraRootState extends State<SkillOraRoot> {
                       key: const ValueKey('main_shell'),
                       repository: widget.repository,
                       updateService: widget.updateService,
+                      tursoService: widget.tursoService,
                       profile: profile,
                       onProfileUpdated: (updated) async {
                         await widget.repository.saveUserProfile(updated);
@@ -164,10 +178,12 @@ class SkillOraShell extends StatefulWidget {
     required this.updateService,
     required this.profile,
     required this.onProfileUpdated,
+    this.tursoService,
   });
 
   final SkillOraRepository repository;
   final UpdateService updateService;
+  final TursoService? tursoService;
   final UserProfile profile;
   final Future<void> Function(UserProfile updated) onProfileUpdated;
 
@@ -212,6 +228,8 @@ class _SkillOraShellState extends State<SkillOraShell>
     _checkForUpdateOnLaunch();
   }
 
+  late final TursoService _turso = widget.tursoService ?? TursoService();
+
   Future<void> _initViewModels() async {
     await Future.wait([
       _learnVm.load(),
@@ -223,6 +241,24 @@ class _SkillOraShellState extends State<SkillOraShell>
     if (!mounted) return;
     _baselineSatisfiedBadges = satisfied;
     _badgesArmed = true;
+    _syncCloudState();
+  }
+
+  Future<void> _syncCloudState() async {
+    if (!_turso.isConfigured || widget.profile.userId.isEmpty) return;
+    try {
+      final backup = await widget.repository.buildCloudBackupPayload();
+      await _turso.syncUserState(
+        profile: widget.profile,
+        streak: _lifeVm.streakInfo,
+        coursesCount: _learnVm.courses.length,
+        textbooksCount: _learnVm.textbooks.length,
+        todaySteps: _lifeVm.steps.todaySteps,
+        backupPayload: backup,
+      );
+    } catch (_) {
+      // Offline / transient cloud errors never block local usage.
+    }
   }
 
   Future<Set<String>> _computeSatisfiedBadges() async {
@@ -307,6 +343,7 @@ class _SkillOraShellState extends State<SkillOraShell>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile != widget.profile) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkNewBadges());
+      _syncCloudState();
     }
   }
 
@@ -425,6 +462,7 @@ class _SkillOraShellState extends State<SkillOraShell>
                               vm: _lifeVm,
                               coursesCount: _learnVm.courses.length,
                               textbooksCount: _learnVm.textbooks.length,
+                              tursoService: _turso,
                               onProfileUpdated: widget.onProfileUpdated,
                             ),
                           ),

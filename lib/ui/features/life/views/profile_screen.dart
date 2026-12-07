@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../../../data/repositories/skill_ora_repository.dart';
 import '../../../../data/services/sound_fx.dart';
+import '../../../../data/services/turso_service.dart';
 import '../../../../domain/models/country.dart';
 import '../../../../domain/models/customization.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/widgets/badge_celebration_dialog.dart';
 import '../../../core/widgets/clay_widgets.dart';
 import '../../../core/widgets/custom_avatar.dart';
+import '../../../core/widgets/friends_dialog.dart';
 import '../../../core/widgets/progress_ring.dart';
 import '../../../core/widgets/skill_badge_emblem.dart';
 import '../../onboarding/widgets/goal_tag_input.dart';
@@ -24,6 +26,7 @@ class ProfileScreen extends StatefulWidget {
     required this.vm,
     this.coursesCount = 0,
     this.textbooksCount = 0,
+    this.tursoService,
     this.onProfileUpdated,
   });
 
@@ -31,6 +34,7 @@ class ProfileScreen extends StatefulWidget {
   final LifeViewModel vm;
   final int coursesCount;
   final int textbooksCount;
+  final TursoService? tursoService;
   final Future<void> Function(UserProfile updated)? onProfileUpdated;
 
   @override
@@ -99,6 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   vm: widget.vm,
                   coursesCount: widget.coursesCount,
                   textbooksCount: widget.textbooksCount,
+                  tursoService: widget.tursoService,
                   onProfileUpdated: _handleProfileUpdated,
                   bottomPadding: 36,
                 ),
@@ -120,6 +125,7 @@ class ProfileTabContent extends StatefulWidget {
     this.coursesCount = 0,
     this.textbooksCount = 0,
     this.bottomPadding = 112,
+    this.tursoService,
     this.onSelectSubTab,
     this.onProfileUpdated,
   });
@@ -129,6 +135,7 @@ class ProfileTabContent extends StatefulWidget {
   final int coursesCount;
   final int textbooksCount;
   final double bottomPadding;
+  final TursoService? tursoService;
   final ValueChanged<int>? onSelectSubTab;
   final Future<void> Function(UserProfile updated)? onProfileUpdated;
 
@@ -761,6 +768,71 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                   ),
                                 ),
                               ),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: SkillOraColors.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        ClayCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          onTap: () => showFriendsDialog(
+                            context,
+                            profile: _currentProfile,
+                            tursoService: widget.tursoService ?? TursoService(),
+                            streak: streak,
+                            coursesCount: widget.coursesCount,
+                            textbooksCount: widget.textbooksCount,
+                            todaySteps: widget.vm.steps.todaySteps,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: clayBoxDecoration(
+                                  color: const Color(0xFFE8F3FF),
+                                  radius: 14,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.group_rounded,
+                                  color: SkillOraColors.primary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Friends',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: SkillOraColors.textPrimary,
+                                      ),
+                                    ),
+                                    if (_currentProfile.friendCode.isNotEmpty)
+                                      Text(
+                                        'Code: ${_currentProfile.friendCode}',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: SkillOraColors.textSecondary,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const StatusPill(label: 'Connect', filled: true),
+                              const SizedBox(width: 4),
                               const Icon(
                                 Icons.chevron_right_rounded,
                                 color: SkillOraColors.textSecondary,

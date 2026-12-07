@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,14 +8,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skill_ora/data/repositories/skill_ora_repository.dart';
 import 'package:skill_ora/data/services/database_service.dart';
 import 'package:skill_ora/data/services/native_bridge_service.dart';
+import 'package:skill_ora/data/services/turso_service.dart';
 import 'package:skill_ora/data/services/update_service.dart';
 import 'package:skill_ora/data/services/youtube_service.dart';
 import 'package:skill_ora/domain/models/course.dart';
 import 'package:skill_ora/domain/models/customization.dart';
 import 'package:skill_ora/domain/models/focus_models.dart';
+import 'package:skill_ora/domain/models/friend.dart';
 import 'package:skill_ora/domain/models/textbook.dart';
 import 'package:skill_ora/ui/core/app_theme.dart';
 import 'package:skill_ora/ui/core/widgets/badge_celebration_dialog.dart';
+import 'package:skill_ora/ui/core/widgets/friends_dialog.dart';
 import 'package:skill_ora/ui/core/widgets/progress_ring.dart';
 import 'package:skill_ora/ui/core/widgets/semi_circular_gauge.dart';
 import 'package:skill_ora/ui/core/widgets/skill_badge_emblem.dart';
@@ -1605,7 +1609,281 @@ var ytInitialData = {
       expect(native.downloadedApkUrl, info.apkUrl);
       expect(find.text('Updating...'), findsOneWidget);
     });
+
+    test('TursoService normalizes URL, syncs profile, and connects friends', () async {
+      final calls = <Map<String, dynamic>>[];
+      final client = MockClient((req) async {
+        expect(req.headers['Authorization'], 'Bearer test-token');
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        calls.add(body);
+        final reqs = body['requests'] as List;
+        final sql = (reqs.first as Map)['stmt']['sql'].toString();
+
+        if (sql.contains('FROM users') && sql.contains('LIMIT 1')) {
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'type': 'ok',
+                  'response': {
+                    'type': 'execute',
+                    'result': {
+                      'cols': [
+                        {'name': 'user_id', 'decltype': 'TEXT'},
+                        {'name': 'name', 'decltype': 'TEXT'},
+                      ],
+                      'rows': [
+                        [
+                          {'type': 'text', 'value': 'u_friend'},
+                          {'type': 'text', 'value': 'Aarav'},
+                        ],
+                      ],
+                    },
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+
+        if (sql.contains('FROM friendships WHERE id = ?')) {
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'type': 'ok',
+                  'response': {
+                    'type': 'execute',
+                    'result': {'cols': [], 'rows': []},
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+
+        if (sql.contains('FROM friendships f')) {
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'type': 'ok',
+                  'response': {
+                    'type': 'execute',
+                    'result': {
+                      'cols': [
+                        {'name': 'requester_id', 'decltype': 'TEXT'},
+                        {'name': 'addressee_id', 'decltype': 'TEXT'},
+                        {'name': 'status', 'decltype': 'TEXT'},
+                        {'name': 'user_id', 'decltype': 'TEXT'},
+                        {'name': 'friend_code', 'decltype': 'TEXT'},
+                        {'name': 'name', 'decltype': 'TEXT'},
+                        {'name': 'country_iso', 'decltype': 'TEXT'},
+                        {'name': 'goals_json', 'decltype': 'TEXT'},
+                        {'name': 'goal_closeness', 'decltype': 'INTEGER'},
+                        {'name': 'streak_days', 'decltype': 'INTEGER'},
+                        {'name': 'best_streak_days', 'decltype': 'INTEGER'},
+                        {'name': 'courses_count', 'decltype': 'INTEGER'},
+                        {'name': 'textbooks_count', 'decltype': 'INTEGER'},
+                        {'name': 'today_steps', 'decltype': 'INTEGER'},
+                        {'name': 'avatar_json', 'decltype': 'TEXT'},
+                        {'name': 'splashy_json', 'decltype': 'TEXT'},
+                        {'name': 'updated_at_ms', 'decltype': 'INTEGER'},
+                      ],
+                      'rows': [
+                        [
+                          {'type': 'text', 'value': 'u_me'},
+                          {'type': 'text', 'value': 'u_friend'},
+                          {'type': 'text', 'value': 'accepted'},
+                          {'type': 'text', 'value': 'u_friend'},
+                          {'type': 'text', 'value': 'ORA-AARAV'},
+                          {'type': 'text', 'value': 'Aarav'},
+                          {'type': 'text', 'value': 'IN'},
+                          {'type': 'text', 'value': '["DSA"]'},
+                          {'type': 'integer', 'value': '78'},
+                          {'type': 'integer', 'value': '5'},
+                          {'type': 'integer', 'value': '7'},
+                          {'type': 'integer', 'value': '2'},
+                          {'type': 'integer', 'value': '1'},
+                          {'type': 'integer', 'value': '6400'},
+                          {'type': 'text', 'value': '{}'},
+                          {'type': 'text', 'value': '{}'},
+                          {'type': 'integer', 'value': '1000'},
+                        ],
+                      ],
+                    },
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+
+        return http.Response(
+          jsonEncode({
+            'results': [
+              for (final _ in reqs)
+                {
+                  'type': 'ok',
+                  'response': {
+                    'type': 'execute',
+                    'result': {'cols': [], 'rows': []},
+                  },
+                },
+            ],
+          }),
+          200,
+        );
+      });
+
+      final turso = TursoService(
+        databaseUrl: 'libsql://skill-ora-tarun.turso.io/',
+        authToken: 'test-token',
+        client: client,
+      );
+      expect(turso.isConfigured, isTrue);
+      expect(
+        turso.endpointUrl,
+        'https://skill-ora-tarun.turso.io/v2/pipeline',
+      );
+
+      const me = UserProfile(
+        userId: 'u_me',
+        friendCode: 'ORA-ME12',
+        onboardingCompleted: true,
+        name: 'Tarun',
+        countryIso: 'IN',
+        phoneNumber: '+91 9876543210',
+        goal: 'Master Flutter',
+      );
+      await turso.syncUserState(
+        profile: me,
+        streak: const StreakInfo(
+          currentDays: 3,
+          bestDays: 3,
+          activeToday: true,
+          last7Days: [false, false, false, false, true, true, true],
+        ),
+        coursesCount: 2,
+        textbooksCount: 1,
+        todaySteps: 4500,
+        backupPayload: const {'courses': []},
+      );
+      expect(calls.length, 2); // schema + upsert/backup
+
+      final sendRes = await turso.sendFriendRequest(
+        me: me,
+        queryText: 'ora-aarav',
+      );
+      expect(sendRes.status, FriendRequestStatus.sent);
+      expect(sendRes.targetName, 'Aarav');
+
+      final overview = await turso.loadFriendsOverview('u_me');
+      expect(overview.friends.length, 1);
+      expect(overview.friends.first.name, 'Aarav');
+      expect(overview.friends.first.streakDays, 5);
+      expect(overview.friends.first.goalCloseness, 78);
+    });
+
+    testWidgets('Friends popup shows Friend Code, friends list, and Add Friend tab',
+        (tester) async {
+      final turso = _FakeTursoService();
+      const me = UserProfile(
+        userId: 'u_me',
+        friendCode: 'ORA-ME12',
+        name: 'Tarun',
+        countryIso: 'IN',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: FilledButton(
+                  onPressed: () => showFriendsDialog(
+                    context,
+                    profile: me,
+                    tursoService: turso,
+                    streak: StreakInfo.empty,
+                    coursesCount: 1,
+                    textbooksCount: 0,
+                    todaySteps: 2500,
+                  ),
+                  child: const Text('Open Friends'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Friends'));
+      await pumpFrames(tester, 8);
+
+      expect(find.text('ORA-ME12'), findsOneWidget);
+      expect(find.text('Aarav'), findsOneWidget);
+      expect(find.textContaining('5d streak'), findsOneWidget);
+
+      await tester.tap(find.text('Add Friend'));
+      await pumpFrames(tester, 4);
+      await tester.enterText(
+        find.byType(TextField),
+        'ORA-PRIYA',
+      );
+      await tester.tap(find.text('Send Friend Request'));
+      await pumpFrames(tester, 6);
+
+      expect(find.text('Friend request sent to Priya!'), findsOneWidget);
+    });
   });
+}
+
+class _FakeTursoService extends TursoService {
+  _FakeTursoService()
+      : super(databaseUrl: 'https://fake.turso.io', authToken: 'fake');
+
+  @override
+  Future<void> syncUserState({
+    required UserProfile profile,
+    required StreakInfo streak,
+    required int coursesCount,
+    required int textbooksCount,
+    required int todaySteps,
+    Map<String, dynamic>? backupPayload,
+  }) async {}
+
+  @override
+  Future<FriendsOverview> loadFriendsOverview(String myUserId) async {
+    return const FriendsOverview(
+      friends: [
+        SkillOraFriend(
+          userId: 'u_friend',
+          friendCode: 'ORA-AARAV',
+          name: 'Aarav',
+          countryIso: 'IN',
+          goalCloseness: 82,
+          streakDays: 5,
+          todaySteps: 6400,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<FriendRequestResult> sendFriendRequest({
+    required UserProfile me,
+    required String queryText,
+  }) async {
+    return const FriendRequestResult(
+      status: FriendRequestStatus.sent,
+      targetName: 'Priya',
+    );
+  }
 }
 
 class _FakeUpdateNativeBridge extends NativeBridgeService {
