@@ -1592,12 +1592,14 @@ var ytInitialData = {
       await tester.tap(find.text('Trigger'));
       await pumpFrames(tester, 8);
 
-      expect(find.text('New Update Ready'), findsOneWidget);
-      expect(find.text('v1.0.0 -> v1.0.1'), findsOneWidget);
-      expect(find.text('Faster updates from GitHub Releases.'), findsOneWidget);
-      expect(find.text('Update Now'), findsOneWidget);
+      expect(find.text('Skill Ora'), findsOneWidget);
+      expect(find.text('New update'), findsOneWidget);
+      expect(find.text('Later'), findsOneWidget);
+      expect(find.text('Update'), findsOneWidget);
+      expect(find.text('v1.0.0 -> v1.0.1'), findsNothing);
+      expect(find.text('Faster updates from GitHub Releases.'), findsNothing);
 
-      await tester.tap(find.text('Update Now'));
+      await tester.tap(find.text('Update'));
       await pumpFrames(tester, 4);
 
       expect(native.downloadedApkUrl, info.apkUrl);

@@ -147,94 +147,37 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
     return PopScope(
       canPop: !widget.info.mandatory && !_downloading,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: clayBoxDecoration(radius: 16),
-                  padding: const EdgeInsets.all(6),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'New Update Ready',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      StatusPill(
-                        label:
-                            'v${widget.currentVersionName} -> v${widget.info.versionName}',
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Container(
-              constraints: const BoxConstraints(maxHeight: 190),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: SkillOraColors.clayCanvas,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: SkillOraColors.border),
+            const Text(
+              'Skill Ora',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
               ),
-              child: SingleChildScrollView(
-                child: Text(
-                  widget.info.releaseNotes,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: SkillOraColors.textPrimary,
-                    height: 1.45,
-                  ),
-                ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'New update',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: SkillOraColors.textSecondary,
               ),
             ),
             if (_needsPermission) ...[
               const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: SkillOraColors.primarySoft,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: SkillOraColors.primary),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Allow Skill Ora to install updates in Settings — the download will start automatically as soon as you return.',
-                      style: TextStyle(fontSize: 12.5, height: 1.35),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => widget.updateService.native
-                          .openInstallUnknownAppsSettings(),
-                      icon: const Icon(Icons.settings_rounded, size: 17),
-                      label: const Text('Allow Install Permission'),
-                    ),
-                  ],
-                ),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    widget.updateService.native.openInstallUnknownAppsSettings(),
+                icon: const Icon(Icons.settings_rounded, size: 17),
+                label: const Text('Allow Install Permission'),
               ),
             ],
             if (_downloading) ...[
@@ -256,6 +199,7 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
               const SizedBox(height: 12),
               Text(
                 _error!,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -263,7 +207,7 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
                 ),
               ),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             Row(
               children: [
                 if (!widget.info.mandatory && !_downloading) ...[
@@ -276,12 +220,9 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
                   const SizedBox(width: 10),
                 ],
                 Expanded(
-                  child: FilledButton.icon(
+                  child: FilledButton(
                     onPressed: _downloading ? null : _startUpdate,
-                    icon: _downloading
-                        ? const SkillOraLoader(size: 16, color: Colors.white)
-                        : const Icon(Icons.system_update_rounded, size: 18),
-                    label: Text(_downloading ? 'Updating...' : 'Update Now'),
+                    child: Text(_downloading ? 'Updating...' : 'Update'),
                   ),
                 ),
               ],
