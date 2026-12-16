@@ -31,6 +31,8 @@ class LifeViewModel extends ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
+  bool get isStepTrackingActive => _steps.isTracking && _steps.hasPermission;
+
   double get stepProgress =>
       _stepGoal <= 0 ? 0.0 : (_steps.todaySteps / _stepGoal).clamp(0.0, 1.0);
 
@@ -57,12 +59,8 @@ class LifeViewModel extends ChangeNotifier {
   void _ensureStepStream() {
     _stepSub ??= _repo.native.stepStream.listen(
       (report) {
-        final prevSteps = _steps.todaySteps;
         _steps = report;
         notifyListeners();
-        if (report.todaySteps > prevSteps) {
-          _repo.markActivityToday();
-        }
       },
       onError: (_) {
         // Ignore platform stream errors in tests or unsupported platforms.
@@ -75,9 +73,40 @@ class LifeViewModel extends ChangeNotifier {
     await load();
   }
 
+  Future<void> toggleStepTracking() async {
+    if (!_steps.hasPermission) {
+      await _repo.native.requestRuntimePermissions();
+      _steps = await _repo.native.setStepTrackingEnabled(true);
+      notifyListeners();
+      return;
+    }
+    _steps = await _repo.native.setStepTrackingEnabled(!_steps.isTracking);
+    notifyListeners();
+  }
+
   Future<void> refreshSteps() async {
     _steps = await _repo.native.getTodaySteps();
     notifyListeners();
+  }
+
+  Future<Map<String, int>> getWaterHistoryMap() => _repo.getWaterHistoryMap();
+
+  Future<Map<String, int>> getSavedMinutesHistoryMap({
+    int dailyBaselineWasteMin = 0,
+    int todayBlockedAttempts = 0,
+    int todayScreenMinutes = 0,
+  }) async {
+    if (todayBlockedAttempts > 0 ||
+        (dailyBaselineWasteMin > 0 && todayScreenMinutes > 0)) {
+      final baselineSave = dailyBaselineWasteMin > 0
+          ? (dailyBaselineWasteMin - todayScreenMinutes)
+              .clamp(0, dailyBaselineWasteMin)
+          : 0;
+      final blockedSave = (todayBlockedAttempts * 15).clamp(0, 360);
+      final todayExtra = baselineSave > blockedSave ? baselineSave : blockedSave;
+      await _repo.recordTodaySavedMinutes(todayExtra);
+    }
+    return _repo.getSavedMinutesHistoryMap();
   }
 
   Future<void> updateStepGoal(int goal) async {
@@ -88,9 +117,6 @@ class LifeViewModel extends ChangeNotifier {
 
   Future<void> changeWater(int delta) async {
     _waterGlasses = await _repo.updateWaterGlassesToday(_waterGlasses + delta);
-    if (delta > 0) {
-      await _repo.markActivityToday();
-    }
     notifyListeners();
   }
 

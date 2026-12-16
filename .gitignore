@@ -51,3 +51,4 @@ app.*.map.json
 .backup_before_onboarding_upgrade/
 graphify-out/
 sound_previews/
+/Animations/

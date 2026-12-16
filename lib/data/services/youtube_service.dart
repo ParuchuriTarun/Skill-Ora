@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
+import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 
 class ParsedYouTubeVideo {
   const ParsedYouTubeVideo({
@@ -34,6 +36,8 @@ class YouTubeService {
   YouTubeService({http.Client? client}) : _client = client ?? http.Client();
 
   final http.Client _client;
+  final Map<String, ({Uri uri, DateTime fetchedAt})> _streamCache = {};
+  final Map<String, Future<Uri?>> _inFlightStreams = {};
 
   static const _headers = {
     'User-Agent':
@@ -129,6 +133,152 @@ class YouTubeService {
           : 'Video ($videoId)',
       url: canonicalUrl,
     );
+  }
+
+  /// Resolves a direct playable muxed MP4 / HLS stream URL via [YoutubeExplode],
+  /// caching results and racing multiple reliable clients in parallel so videos
+  /// load quickly without waiting on sequential timeouts.
+  Future<Uri?> resolveDirectVideoStreamUrl(String videoId) async {
+    if (videoId.isEmpty) return null;
+
+    final cached = _streamCache[videoId];
+    if (cached != null && _isCachedStreamValid(cached)) {
+      return cached.uri;
+    }
+    _streamCache.remove(videoId);
+
+    final existing = _inFlightStreams[videoId];
+    if (existing != null) return existing;
+
+    final future = _resolveStreamParallel(videoId).then((uri) {
+      if (uri != null) {
+        _streamCache[videoId] = (uri: uri, fetchedAt: DateTime.now());
+      }
+      _inFlightStreams.remove(videoId);
+      return uri;
+    }, onError: (_) {
+      _inFlightStreams.remove(videoId);
+      return null;
+    });
+
+    _inFlightStreams[videoId] = future;
+    return future;
+  }
+
+  /// Warms the stream URL cache silently in the background.
+  void prefetchVideoStream(String videoId) {
+    if (videoId.isEmpty) return;
+    final cached = _streamCache[videoId];
+    if (cached != null && _isCachedStreamValid(cached)) return;
+    unawaited(resolveDirectVideoStreamUrl(videoId));
+  }
+
+  bool _isCachedStreamValid(({Uri uri, DateTime fetchedAt}) cached) {
+    if (DateTime.now().difference(cached.fetchedAt) >
+        const Duration(minutes: 40)) {
+      return false;
+    }
+    final expStr = cached.uri.queryParameters['expire'];
+    if (expStr != null) {
+      final expSec = int.tryParse(expStr);
+      if (expSec != null) {
+        final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        if (expSec - nowSec < 120) return false;
+      }
+    }
+    return true;
+  }
+
+  Future<Uri?> _resolveStreamParallel(String videoId) async {
+    final yt = YoutubeExplode();
+    final completer = Completer<Uri?>();
+    final clientGroups = <List<YoutubeApiClient>>[
+      [YoutubeApiClient.androidSdkless],
+      [YoutubeApiClient.androidVr],
+      [YoutubeApiClient.ios],
+      [YoutubeApiClient.safari],
+    ];
+
+    var remaining = clientGroups.length;
+    for (final clients in clientGroups) {
+      () async {
+        try {
+          final manifest = await yt.videos.streamsClient
+              .getManifest(
+                videoId,
+                ytClients: clients,
+                requireWatchPage: false,
+              )
+              .timeout(const Duration(seconds: 4));
+          Uri? resolved;
+          if (manifest.muxed.isNotEmpty) {
+            resolved = manifest.muxed.bestQuality.url;
+          } else if (manifest.hls.isNotEmpty) {
+            resolved = manifest.hls.first.url;
+          }
+          if (resolved != null &&
+              await _verifyReachableStream(resolved) &&
+              !completer.isCompleted) {
+            completer.complete(resolved);
+          }
+        } catch (_) {
+          // Ignore single-client failure; WebView player handles fallback quickly.
+        } finally {
+          remaining--;
+          if (remaining == 0) {
+            if (!completer.isCompleted) completer.complete(null);
+            yt.close();
+          }
+        }
+      }();
+    }
+
+    return completer.future;
+  }
+
+  Future<bool> _verifyReachableStream(Uri uri) async {
+    try {
+      final res = await _client
+          .head(uri, headers: _headers)
+          .timeout(const Duration(seconds: 3));
+      return res.statusCode == 200 || res.statusCode == 206;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Checks whether a YouTube video permits third-party `/embed/` playback.
+  /// Many university/lecture channels set `"playableInEmbed":false`, in which
+  /// case `/embed/` displays "Playback on other websites has been disabled".
+  Future<bool> isVideoEmbeddable(String videoId) async {
+    if (videoId.isEmpty) return true;
+    try {
+      final res = await _client
+          .get(
+            Uri.parse('https://www.youtube.com/watch?v=$videoId'),
+            headers: const {
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+              'Accept-Language': 'en-US,en;q=0.9',
+            },
+          )
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        return parsePlayableInEmbed(res.body);
+      }
+    } catch (_) {
+      // Fall back to embed-first when check cannot complete.
+    }
+    return true;
+  }
+
+  /// Exposed for unit testing.
+  static bool parsePlayableInEmbed(String watchHtml) {
+    if (watchHtml.contains('"playableInEmbed":false') ||
+        watchHtml.contains('"playableInEmbed": false')) {
+      return false;
+    }
+    return true;
   }
 
   /// Fetches all videos in a YouTube playlist in exact playlist order.

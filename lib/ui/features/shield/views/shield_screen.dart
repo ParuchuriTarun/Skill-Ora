@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../data/services/sound_fx.dart';
@@ -22,7 +23,6 @@ class ShieldScreen extends StatefulWidget {
 }
 
 class _ShieldScreenState extends State<ShieldScreen> {
-  String _searchQuery = '';
   int? _selectedDayIndex;
 
   @override
@@ -34,11 +34,6 @@ class _ShieldScreenState extends State<ShieldScreen> {
         final report = vm.screenTime;
         final perms = vm.permissions;
         final topApps = report.apps;
-
-        final filteredInstalled = vm.installedApps.where((a) {
-          if (_searchQuery.isEmpty) return true;
-          return a.appName.toLowerCase().contains(_searchQuery.toLowerCase());
-        }).toList();
 
         final activeIdx = _selectedDayIndex ??
             (report.weeklyMinutes.isNotEmpty
@@ -73,7 +68,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Screen Time Today',
                                   style: TextStyle(
                                     fontSize: 13.5,
@@ -105,7 +100,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         const SizedBox(height: SkillOraSpacing.lg),
                         Row(
                           children: [
-                            const Text(
+                            Text(
                               'Last 7 Days',
                               style: TextStyle(
                                 fontSize: 13,
@@ -127,7 +122,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        _InteractiveWeeklyBarChart(
+                        _InteractiveWeeklyLineChart(
                           points: report.weeklyMinutes,
                           selectedIndex: activeIdx,
                           onSelectDay: (idx) {
@@ -244,7 +239,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Text(
                                   '• ${a.appName}: ${a.autoBlockReason}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12.5,
                                       color: SkillOraColors.textSecondary),
                                 ),
@@ -273,7 +268,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     children: [
                       ListTile(
                         onTap: () => _showAddScheduleDialog(context, vm),
-                        leading: const Icon(Icons.schedule_rounded,
+                        leading: Icon(Icons.schedule_rounded,
                             color: SkillOraColors.primary),
                         title: const Text('No schedules yet'),
                         subtitle: const Text('Tap to set study hours'),
@@ -294,7 +289,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                         value: rule.enabled,
                         onChanged: (_) => vm.toggleScheduleRule(rule.id),
                         secondary: IconButton(
-                          icon: const Icon(Icons.delete_outline,
+                          icon: Icon(Icons.delete_outline,
                               size: 19, color: SkillOraColors.textTertiary),
                           onPressed: () => vm.deleteScheduleRule(rule.id),
                         ),
@@ -359,7 +354,7 @@ class _ShieldScreenState extends State<ShieldScreen> {
                                 Expanded(
                                   child: Text(
                                     '${app.launchCount} opens today',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12.5,
                                       color: SkillOraColors.textSecondary,
                                     ),
@@ -404,64 +399,6 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     }).toList(),
                   ),
                 ],
-
-                const SizedBox(height: SkillOraSpacing.xxl),
-                const SectionHeader(title: 'All Apps'),
-                const SizedBox(height: SkillOraSpacing.sm),
-                TextField(
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search_rounded),
-                    hintText: 'Search apps...',
-                  ),
-                ),
-                const SizedBox(height: SkillOraSpacing.md),
-                if (filteredInstalled.isNotEmpty)
-                  GroupedListContainer(
-                    children: filteredInstalled.map((app) {
-                      final manual =
-                          vm.isPackageManuallyBlocked(app.packageName);
-                      final timedLeft =
-                          vm.timedBlockRemainingMinutes(app.packageName);
-                      return ListTile(
-                        title: Text(
-                          app.appName,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: (timedLeft != null || manual)
-                            ? Text(
-                                timedLeft != null
-                                    ? 'Blocked for ${timedLeft}m'
-                                    : 'Blocked',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: SkillOraColors.primary,
-                                ),
-                              )
-                            : null,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextButton(
-                              onPressed: () => _pickTimedBlockForApp(context,
-                                  vm, app.packageName, app.appName),
-                              child: const Text('Timer'),
-                            ),
-                            Switch(
-                              value: manual,
-                              onChanged: (_) {
-                                HapticFeedback.selectionClick();
-                                vm.toggleManualBlock(app.packageName);
-                              },
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
               ],
             ),
             ),
@@ -508,25 +445,53 @@ class _ShieldScreenState extends State<ShieldScreen> {
     TimeOfDay end = const TimeOfDay(hour: 17, minute: 0);
     final selectedPkgs = <String>{};
     final selectedDays = <int>{1, 2, 3, 4, 5};
+    const dayLetters = {
+      1: 'M',
+      2: 'T',
+      3: 'W',
+      4: 'T',
+      5: 'F',
+      6: 'S',
+      7: 'S',
+    };
 
     await showClayPopupDialog<void>(
       context: context,
-      backgroundColor: SkillOraColors.surface,
+      backgroundColor: SkillOraColors.claySurface,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.72,
+            height: MediaQuery.sizeOf(ctx).height * 0.68,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: clayBoxDecoration(
+                        active: true,
+                        radius: 11,
+                      ),
+                      child: const Icon(
+                        Icons.schedule_rounded,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
                       child: Text(
-                        'Create Focus Schedule',
+                        'Focus Schedule',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: 19, fontWeight: FontWeight.w800),
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: SkillOraColors.textPrimary,
+                        ),
                       ),
                     ),
                     IconButton(
@@ -535,97 +500,202 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 TextField(
                   controller: labelCtrl,
-                  decoration: const InputDecoration(labelText: 'Schedule Name'),
+                  maxLines: 1,
+                  decoration: const InputDecoration(
+                    hintText: 'Schedule Name',
+                  ),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final picked = await showTimePicker(
-                              context: ctx, initialTime: start);
-                          if (picked != null) {
-                            setModalState(() => start = picked);
-                          }
-                        },
-                        child: Text('From: ${start.format(ctx)}'),
+                // Single compact 1-line time window pill (never wraps to 2 lines)
+                Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: SkillOraColors.surfaceAlt,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: SkillOraColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: start,
+                            );
+                            if (picked != null) {
+                              setModalState(() => start = picked);
+                            }
+                          },
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.access_time_rounded,
+                                    size: 15,
+                                    color: SkillOraColors.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    start.format(ctx),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: SkillOraColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final picked = await showTimePicker(
-                              context: ctx, initialTime: end);
-                          if (picked != null) setModalState(() => end = picked);
-                        },
-                        child: Text('To: ${end.format(ctx)}'),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 16,
+                        color: SkillOraColors.textTertiary,
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: end,
+                            );
+                            if (picked != null) {
+                              setModalState(() => end = picked);
+                            }
+                          },
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.alarm_off_rounded,
+                                    size: 15,
+                                    color: SkillOraColors.primary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    end.format(ctx),
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: SkillOraColors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  children: const {
-                    1: 'M',
-                    2: 'T',
-                    3: 'W',
-                    4: 'T',
-                    5: 'F',
-                    6: 'S',
-                    7: 'S'
-                  }.entries.map((e) {
+                const SizedBox(height: 10),
+                // Single 1-line row of circular weekday toggles
+                Row(
+                  children: dayLetters.entries.map((e) {
                     final active = selectedDays.contains(e.key);
-                    return FilterChip(
-                      label: Text(e.value),
-                      selected: active,
-                      labelStyle: TextStyle(
-                        color: active ? Colors.white : SkillOraColors.textPrimary,
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setModalState(() {
+                              if (active) {
+                                selectedDays.remove(e.key);
+                              } else {
+                                selectedDays.add(e.key);
+                              }
+                            });
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? SkillOraColors.primary
+                                  : SkillOraColors.surfaceAlt,
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: active
+                                    ? SkillOraColors.primary
+                                    : SkillOraColors.border,
+                              ),
+                            ),
+                            child: Text(
+                              e.value,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: active
+                                    ? Colors.white
+                                    : SkillOraColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      onSelected: (v) {
-                        setModalState(() {
-                          if (v) {
-                            selectedDays.add(e.key);
-                          } else {
-                            selectedDays.remove(e.key);
-                          }
-                        });
-                      },
                     );
                   }).toList(),
                 ),
-                const SizedBox(height: 8),
-                const Text('Select apps to block:',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 Expanded(
-                  child: ListView.builder(
-                    itemCount: vm.installedApps.length,
-                    itemBuilder: (_, idx) {
-                      final app = vm.installedApps[idx];
-                      final checked = selectedPkgs.contains(app.packageName);
-                      return CheckboxListTile(
-                        dense: true,
-                        title: Text(app.appName),
-                        value: checked,
-                        onChanged: (v) {
-                          setModalState(() {
-                            if (v == true) {
-                              selectedPkgs.add(app.packageName);
-                            } else {
-                              selectedPkgs.remove(app.packageName);
-                            }
-                          });
-                        },
-                      );
-                    },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: SkillOraColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: SkillOraColors.border),
+                    ),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: vm.installedApps.length,
+                      itemBuilder: (_, idx) {
+                        final app = vm.installedApps[idx];
+                        final checked = selectedPkgs.contains(app.packageName);
+                        return CheckboxListTile(
+                          dense: true,
+                          title: Text(
+                            app.appName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          value: checked,
+                          onChanged: (v) {
+                            setModalState(() {
+                              if (v == true) {
+                                selectedPkgs.add(app.packageName);
+                              } else {
+                                selectedPkgs.remove(app.packageName);
+                              }
+                            });
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
+                const SizedBox(height: 12),
                 FilledButton(
                   onPressed: () async {
                     if (selectedPkgs.isEmpty) return;
@@ -644,7 +714,11 @@ class _ShieldScreenState extends State<ShieldScreen> {
                     Navigator.pop(ctx);
                     await vm.addScheduleRule(rule);
                   },
-                  child: const Text('Save Schedule'),
+                  child: const Text(
+                    'Save Schedule',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -679,7 +753,7 @@ class _PermissionsSetupCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.security_rounded, color: SkillOraColors.primary),
               SizedBox(width: 8),
@@ -692,7 +766,7 @@ class _PermissionsSetupCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Allow usage and blocking access so App Shield works.',
             style: TextStyle(fontSize: 13.5, color: SkillOraColors.textSecondary),
           ),
@@ -726,8 +800,8 @@ class _PermissionsSetupCard extends StatelessWidget {
   }
 }
 
-class _InteractiveWeeklyBarChart extends StatelessWidget {
-  const _InteractiveWeeklyBarChart({
+class _InteractiveWeeklyLineChart extends StatelessWidget {
+  const _InteractiveWeeklyLineChart({
     required this.points,
     required this.selectedIndex,
     required this.onSelectDay,
@@ -740,72 +814,209 @@ class _InteractiveWeeklyBarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxMin = points.fold<int>(60, (m, p) => p.minutes > m ? p.minutes : m);
-    return SizedBox(
-      height: 112,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: List.generate(points.length, (i) {
-          final pt = points[i];
-          final isSelected = i == selectedIndex;
-          final frac = (pt.minutes / maxMin).clamp(0.08, 1.0);
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onSelectDay(i),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text(
-                    '${(pt.minutes / 60).toStringAsFixed(1)}h',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isSelected
-                          ? SkillOraColors.textPrimary
-                          : SkillOraColors.textTertiary,
-                      fontWeight:
-                          isSelected ? FontWeight.w800 : FontWeight.w500,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: List.generate(points.length, (i) {
+            final pt = points[i];
+            final isSelected = i == selectedIndex;
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelectDay(i),
+                child: Text(
+                  '${(pt.minutes / 60).toStringAsFixed(1)}h',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isSelected
+                        ? SkillOraColors.primary
+                        : SkillOraColors.textTertiary,
+                    fontWeight:
+                        isSelected ? FontWeight.w800 : FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                  const SizedBox(height: 6),
-                  Flexible(
-                    child: FractionallySizedBox(
-                      heightFactor: frac,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: isSelected ? 24 : 20,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? SkillOraColors.primary
-                              : SkillOraColors.surfaceAlt,
-                          borderRadius: BorderRadius.circular(6),
-                          border: isSelected
-                              ? null
-                              : Border.all(color: SkillOraColors.border),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    pt.dayLabel,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isSelected
-                          ? SkillOraColors.textPrimary
-                          : SkillOraColors.textSecondary,
-                      fontWeight:
-                          isSelected ? FontWeight.w800 : FontWeight.w400,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          );
-        }),
-      ),
+            );
+          }),
+        ),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 68,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CustomPaint(
+                painter: _WeeklyScreenLinePainter(
+                  points: points,
+                  maxMin: maxMin,
+                  selectedIndex: selectedIndex,
+                  primaryColor: SkillOraColors.primary,
+                  gridColor: SkillOraColors.border,
+                  surfaceColor: SkillOraColors.surface,
+                ),
+              ),
+              Row(
+                children: List.generate(points.length, (i) {
+                  return Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onSelectDay(i),
+                      child: const SizedBox.expand(),
+                    ),
+                  );
+                }),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: List.generate(points.length, (i) {
+            final pt = points[i];
+            final isSelected = i == selectedIndex;
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelectDay(i),
+                child: Text(
+                  pt.dayLabel,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: isSelected
+                        ? SkillOraColors.textPrimary
+                        : SkillOraColors.textSecondary,
+                    fontWeight:
+                        isSelected ? FontWeight.w800 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ],
     );
   }
+}
+
+class _WeeklyScreenLinePainter extends CustomPainter {
+  const _WeeklyScreenLinePainter({
+    required this.points,
+    required this.maxMin,
+    required this.selectedIndex,
+    required this.primaryColor,
+    required this.gridColor,
+    required this.surfaceColor,
+  });
+
+  final List<DailyScreenPoint> points;
+  final int maxMin;
+  final int selectedIndex;
+  final Color primaryColor;
+  final Color gridColor;
+  final Color surfaceColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) return;
+    const topPad = 8.0;
+    const bottomPad = 6.0;
+    final usableH = math.max(12.0, size.height - topPad - bottomPad);
+    final safeMax = math.max(1, maxMin);
+
+    final gridPaint = Paint()
+      ..color = gridColor.withValues(alpha: 0.65)
+      ..strokeWidth = 1.0;
+    canvas.drawLine(
+      Offset(0, topPad + usableH * 0.5),
+      Offset(size.width, topPad + usableH * 0.5),
+      gridPaint,
+    );
+    canvas.drawLine(
+      Offset(0, topPad + usableH),
+      Offset(size.width, topPad + usableH),
+      gridPaint,
+    );
+
+    final n = points.length;
+    final stepX = size.width / n;
+    final offsets = <Offset>[
+      for (var i = 0; i < n; i++)
+        Offset(
+          n == 1 ? size.width / 2 : stepX * i + stepX / 2,
+          topPad +
+              usableH *
+                  (1.0 - (points[i].minutes / safeMax).clamp(0.0, 1.0)),
+        ),
+    ];
+
+    if (offsets.length > 1) {
+      final path = Path()..moveTo(offsets.first.dx, offsets.first.dy);
+      for (var i = 0; i < offsets.length - 1; i++) {
+        final p0 = offsets[i];
+        final p1 = offsets[i + 1];
+        final midX = (p0.dx + p1.dx) / 2;
+        path.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
+      }
+
+      final fill = Path.from(path)
+        ..lineTo(offsets.last.dx, topPad + usableH)
+        ..lineTo(offsets.first.dx, topPad + usableH)
+        ..close();
+      canvas.drawPath(
+        fill,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              primaryColor.withValues(alpha: 0.25),
+              primaryColor.withValues(alpha: 0.01),
+            ],
+          ).createShader(Rect.fromLTWH(0, topPad, size.width, usableH)),
+      );
+
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = primaryColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    for (var i = 0; i < offsets.length; i++) {
+      final sel = i == selectedIndex;
+      if (sel) {
+        canvas.drawCircle(
+          offsets[i],
+          7.5,
+          Paint()..color = primaryColor.withValues(alpha: 0.22),
+        );
+      }
+      canvas.drawCircle(
+        offsets[i],
+        sel ? 5.2 : 3.8,
+        Paint()..color = surfaceColor,
+      );
+      canvas.drawCircle(
+        offsets[i],
+        sel ? 3.8 : 2.6,
+        Paint()..color = primaryColor,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WeeklyScreenLinePainter old) =>
+      old.points != points ||
+      old.selectedIndex != selectedIndex ||
+      old.maxMin != maxMin;
 }
 
 /// Opens the searchable All Apps pop-up so users on Focus & Shield can block or
@@ -840,7 +1051,7 @@ Future<void> showAllAppsPopup(
                     padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.apps_rounded,
                           color: SkillOraColors.primary,
                         ),
@@ -885,7 +1096,7 @@ Future<void> showAllAppsPopup(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'No apps found',
                                     style: TextStyle(
                                       fontSize: 15,
@@ -928,7 +1139,7 @@ Future<void> showAllAppsPopup(
                                           timedLeft != null
                                               ? 'Blocked for ${timedLeft}m'
                                               : 'Blocked',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
                                             color: SkillOraColors.primary,

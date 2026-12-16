@@ -10,7 +10,7 @@ class DatabaseService {
     final dbPath = p.join(dbDir, 'skill_ora.db');
     _db = await openDatabase(
       dbPath,
-      version: 2,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -18,6 +18,19 @@ class DatabaseService {
         if (oldVersion < 2) {
           await db.execute(
             "ALTER TABLE courses ADD COLUMN goal_name TEXT NOT NULL DEFAULT ''",
+          );
+        }
+        if (oldVersion < 3) {
+          await db.execute(
+            "ALTER TABLE course_videos ADD COLUMN pdf_attachments_json TEXT NOT NULL DEFAULT '[]'",
+          );
+        }
+        if (oldVersion < 4) {
+          await db.execute(
+            'ALTER TABLE course_videos ADD COLUMN watched_fraction REAL NOT NULL DEFAULT 0.0',
+          );
+          await db.execute(
+            'ALTER TABLE course_videos ADD COLUMN last_position_sec INTEGER NOT NULL DEFAULT 0',
           );
         }
       },
@@ -48,6 +61,9 @@ class DatabaseService {
             notes TEXT DEFAULT '',
             understanding_rating INTEGER NOT NULL DEFAULT 0,
             last_updated_ms INTEGER NOT NULL DEFAULT 0,
+            watched_fraction REAL NOT NULL DEFAULT 0.0,
+            last_position_sec INTEGER NOT NULL DEFAULT 0,
+            pdf_attachments_json TEXT NOT NULL DEFAULT '[]',
             FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE
           )
         ''');

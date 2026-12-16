@@ -2,12 +2,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../data/repositories/skill_ora_repository.dart';
-import '../../../../domain/models/country.dart';
+import '../../../../domain/models/screen_time_impact.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/widgets/progress_ring.dart';
 import '../widgets/goal_tag_input.dart';
 import '../widgets/onboarding_motion.dart';
-import 'country_step_page.dart';
+import 'screen_time_impact_pages.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
@@ -22,16 +22,16 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  // Page order: 0 country, 1 phone, 2 name, 3 Splashy intro, 4 goals & order.
+  // Page order: 0 phone waste & age, 1 life impact, 2 name, 3 Splashy intro, 4 goals & order.
   static const _totalPages = 5;
 
   final PageController _pageCtrl = PageController();
   int _pageIndex = 0;
 
-  late final Country? _suggestedCountry;
-  Country? _country;
-
-  final TextEditingController _phoneCtrl = TextEditingController();
+  int _dailyWasteMinutes = ScreenTimeImpact.defaultDailyWasteMinutes;
+  final TextEditingController _ageCtrl = TextEditingController(
+    text: '${ScreenTimeImpact.minAge}',
+  );
   final TextEditingController _nameCtrl = TextEditingController();
   final SplashyController _nameSplashy = SplashyController();
   final TextEditingController _goalInputCtrl = TextEditingController();
@@ -43,8 +43,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _maxGoals = 10;
   static const _maxGoalLength = 40;
 
-  final ShakeController _countryShake = ShakeController();
-  final ShakeController _phoneShake = ShakeController();
+  final ShakeController _screenTimeShake = ShakeController();
   final ShakeController _nameShake = ShakeController();
   final ShakeController _introShake = ShakeController();
   final ShakeController _goalShake = ShakeController();
@@ -54,18 +53,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _submitting = false;
 
   @override
-  void initState() {
-    super.initState();
-    // Only a suggestion: the user still has to tap it on the country page.
-    final localeCountry =
-        WidgetsBinding.instance.platformDispatcher.locale.countryCode;
-    _suggestedCountry = countryByIso(localeCountry) ?? countryByIso('IN');
-  }
-
-  @override
   void dispose() {
     _pageCtrl.dispose();
-    _phoneCtrl.dispose();
+    _ageCtrl.dispose();
     _nameCtrl.dispose();
     _goalInputCtrl.dispose();
     _goalFocus.dispose();
@@ -84,20 +74,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  int? get _parsedAge => int.tryParse(_ageCtrl.text.trim());
+
+  bool get _hasValidAge {
+    final a = _parsedAge;
+    return a != null &&
+        a >= ScreenTimeImpact.minAge &&
+        a <= ScreenTimeImpact.maxAge;
+  }
+
   Future<void> _finishOnboarding() async {
     if (_submitting) return;
     setState(() => _submitting = true);
     HapticFeedback.mediumImpact();
 
     _commitPendingGoal();
-    final cleanDigits = _phoneCtrl.text.trim();
-    final dial = _country?.dialCode ?? '';
-    final fullPhone =
-        cleanDigits.isEmpty ? '' : '$dial $cleanDigits'.trim();
+    final age = (_parsedAge ?? ScreenTimeImpact.minAge).clamp(
+      ScreenTimeImpact.minAge,
+      ScreenTimeImpact.maxAge,
+    );
     final profile = UserProfile(
       onboardingCompleted: true,
-      countryIso: _country?.iso ?? '',
-      phoneNumber: fullPhone,
+      age: age,
+      dailyPhoneWasteMinutes: _dailyWasteMinutes,
       name: _nameCtrl.text.trim(),
       // Goals never contain commas (comma splits tags), so this round-trips.
       goal: _goals.join(', '),
@@ -112,10 +111,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool get _canProceedFromCurrent {
     switch (_pageIndex) {
       case 0:
-        return _country != null;
+        return _hasValidAge && _dailyWasteMinutes > 0;
       case 1:
-        final digits = _phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-        return digits.length >= 7;
+        return true;
       case 2:
         return _nameCtrl.text.trim().isNotEmpty;
       case 3:
@@ -145,9 +143,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     HapticFeedback.heavyImpact();
     switch (_pageIndex) {
       case 0:
-        _countryShake.shake();
+        _screenTimeShake.shake();
       case 1:
-        _phoneShake.shake();
+        break;
       case 2:
         _nameShake.shake();
       case 3:
@@ -269,7 +267,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final country = _country;
+    final impact = ScreenTimeImpact(
+      age: _parsedAge ?? 20,
+      dailyWasteMinutes: _dailyWasteMinutes,
+    );
 
     return PopScope(
       canPop: _pageIndex == 0,
@@ -291,10 +292,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ParallaxPage(
                         controller: _pageCtrl,
                         index: 0,
-                        child: CountryStepPage(
-                          selected: country,
-                          shake: _countryShake,
-                          onSelected: (c) => setState(() => _country = c),
+                        child: ScreenTimeInputPage(
+                          dailyWasteMinutes: _dailyWasteMinutes,
+                          ageCtrl: _ageCtrl,
+                          shake: _screenTimeShake,
+                          onWasteMinutesChanged: (m) =>
+                              setState(() => _dailyWasteMinutes = m),
+                          onAgeChanged: () => setState(() {}),
                           onNext: _tryNext,
                           onBlocked: _blocked,
                         ),
@@ -302,16 +306,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ParallaxPage(
                         controller: _pageCtrl,
                         index: 1,
-                        child: _PhoneStepPage(
-                          // Page 1 is unreachable without a country, but
-                          // fall back to the suggestion defensively.
-                          country: country ??
-                              _suggestedCountry ??
-                              kCountries.first,
-                          phoneCtrl: _phoneCtrl,
-                          shake: _phoneShake,
-                          onChangeCountry: () => _goToPage(0),
-                          onChanged: () => setState(() {}),
+                        child: ScreenTimeImpactPage(
+                          impact: impact,
+                          onAdjustInputs: () => _goToPage(0),
                           onNext: _tryNext,
                           onBlocked: _blocked,
                         ),
@@ -404,7 +401,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       key: const ValueKey('back'),
                       tooltip: 'Back',
                       onPressed: () => _goToPage(_pageIndex - 1),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_rounded,
                         color: SkillOraColors.textPrimary,
                       ),
@@ -475,7 +472,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 '${_pageIndex + 1}/$_totalPages',
                 key: ValueKey(_pageIndex),
                 textAlign: TextAlign.right,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: SkillOraColors.textSecondary,
@@ -485,223 +482,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ── Page 2: Phone Number ───────────────────────────────────────────────────
-
-class _PhoneStepPage extends StatelessWidget {
-  const _PhoneStepPage({
-    required this.country,
-    required this.phoneCtrl,
-    required this.shake,
-    required this.onChangeCountry,
-    required this.onChanged,
-    required this.onNext,
-    required this.onBlocked,
-  });
-
-  final Country country;
-  final TextEditingController phoneCtrl;
-  final ShakeController shake;
-  final VoidCallback onChangeCountry;
-  final VoidCallback onChanged;
-  final VoidCallback onNext;
-  final VoidCallback onBlocked;
-
-  static const _minDigits = 7;
-
-  @override
-  Widget build(BuildContext context) {
-    final digits = phoneCtrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final valid = digits.length >= _minDigits;
-
-    return _StepScrollShell(
-      bottomAction: OnboardingCta(
-        label: 'Continue',
-        icon: Icons.arrow_forward_rounded,
-        ready: valid,
-        onPressed: onNext,
-        onBlocked: onBlocked,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          StaggeredFadeSlide(
-            delayMs: 40,
-            pop: true,
-            child: Center(
-              child: PulseRings(
-                size: 124,
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: SkillOraColors.surfaceAlt,
-                    border: Border.all(color: SkillOraColors.border, width: 1.4),
-                  ),
-                  child: Text(country.flag, style: const TextStyle(fontSize: 38)),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const StaggeredFadeSlide(
-            delayMs: 120,
-            child: Text(
-              'Enter your phone number',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                color: SkillOraColors.textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(height: 22),
-          StaggeredFadeSlide(
-            delayMs: 200,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _CountryPill(country: country, onTap: onChangeCountry),
-                const SizedBox(height: 12),
-                Shake(
-                  controller: shake,
-                  child: TextField(
-                    controller: phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.telephoneNumber],
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9\s-]')),
-                    ],
-                    onChanged: (_) => onChanged(),
-                    onSubmitted: (_) => valid ? onNext() : onBlocked(),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Phone Number',
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.only(left: 14, right: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(country.flag,
-                                style: const TextStyle(fontSize: 20)),
-                            const SizedBox(width: 6),
-                            Text(
-                              country.dialCode,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: SkillOraColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      suffixIcon: AnimatedScale(
-                        scale: valid ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutBack,
-                        child: const Icon(
-                          Icons.check_circle_rounded,
-                          color: SkillOraColors.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 220),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: valid
-                        ? SkillOraColors.primary
-                        : SkillOraColors.textTertiary,
-                    fontWeight: valid ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                  child: Text(
-                    valid
-                        ? 'Looks good! Stored locally on your device.'
-                        : 'Enter at least $_minDigits digits to continue (${digits.length}/$_minDigits).',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Shows the chosen country and lets the user jump back to change it.
-class _CountryPill extends StatelessWidget {
-  const _CountryPill({required this.country, required this.onTap});
-
-  final Country country;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Country: ${country.name}. Tap to change.',
-      excludeSemantics: true,
-      child: PressableScale(
-        onTap: onTap,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: SkillOraColors.primarySoft,
-            borderRadius: BorderRadius.circular(SkillOraRadii.md),
-            border: Border.all(color: SkillOraColors.primaryMuted),
-          ),
-          child: Row(
-            children: [
-              Text(country.flag, style: const TextStyle(fontSize: 22)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  country.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: SkillOraColors.textPrimary,
-                  ),
-                ),
-              ),
-              const Text(
-                'Change',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: SkillOraColors.primary,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.swap_horiz_rounded,
-                size: 18,
-                color: SkillOraColors.primary,
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -800,7 +580,7 @@ class _NameStepPage extends StatelessWidget {
                             width: 30,
                             height: 30,
                             alignment: Alignment.center,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: SkillOraColors.primary,
                             ),
@@ -813,7 +593,7 @@ class _NameStepPage extends StatelessWidget {
                               ),
                             ),
                           )
-                        : const Icon(
+                        : Icon(
                             Icons.person_outline_rounded,
                             key: ValueKey('person'),
                             color: SkillOraColors.primary,
@@ -823,7 +603,7 @@ class _NameStepPage extends StatelessWidget {
                     scale: hasName ? 1.0 : 0.0,
                     duration: const Duration(milliseconds: 260),
                     curve: Curves.easeOutBack,
-                    child: const Icon(
+                    child: Icon(
                       Icons.check_circle_rounded,
                       color: SkillOraColors.primary,
                     ),
@@ -933,7 +713,7 @@ class _SplashyIntroPage extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10, left: 2, right: 2),
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'TAP TO EXPLORE',
                     style: TextStyle(
                       fontSize: 11,
@@ -960,7 +740,7 @@ class _SplashyIntroPage extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     '${explored.length}/${_features.length}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: SkillOraColors.primary,
@@ -1190,7 +970,7 @@ class _IntroFeatureCardState extends State<_IntroFeatureCard>
                   Expanded(
                     child: Text(
                       widget.title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         color: SkillOraColors.textPrimary,
@@ -1247,7 +1027,7 @@ class _IntroFeatureCardState extends State<_IntroFeatureCard>
                         );
                         return Transform.scale(scale: pop, child: child);
                       },
-                      child: const Icon(
+                      child: Icon(
                         Icons.check_circle_rounded,
                         size: 22,
                         color: SkillOraColors.primary,
@@ -1259,7 +1039,7 @@ class _IntroFeatureCardState extends State<_IntroFeatureCard>
                     turns: expanded ? 0.5 : 0.0,
                     duration: const Duration(milliseconds: 260),
                     curve: Curves.easeOutBack,
-                    child: const Icon(
+                    child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       color: SkillOraColors.primary,
                     ),
@@ -1339,7 +1119,7 @@ class _FeatureDetail extends StatelessWidget {
           children: [
             Text(
               detail,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 color: SkillOraColors.textSecondary,
                 height: 1.35,
@@ -1361,7 +1141,7 @@ class _FeatureDetail extends StatelessWidget {
                     ),
                     child: Text(
                       t,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: SkillOraColors.primary,
@@ -1503,7 +1283,7 @@ class _GoalsStepPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'SUGGESTIONS \u00B7 TAP TO ADD OR REMOVE',
                   style: TextStyle(
                     fontSize: 11,

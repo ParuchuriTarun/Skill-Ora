@@ -42,13 +42,14 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         if (::stepCounterManager.isInitialized) {
-            stepCounterManager.startListening()
+            stepCounterManager.startListening(foreground = true)
+            stepEventsSink?.success(stepCounterManager.getTodayStepSummary())
         }
     }
 
     override fun onPause() {
         if (::stepCounterManager.isInitialized) {
-            stepCounterManager.stopListening()
+            stepCounterManager.onAppPaused()
         }
         super.onPause()
     }
@@ -185,6 +186,11 @@ class MainActivity : FlutterActivity() {
                         result.success(stepCounterManager.getTodayStepSummary())
                     }
 
+                    "setStepTrackingEnabled" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: true
+                        result.success(stepCounterManager.setTrackingEnabled(enabled))
+                    }
+
                     "getContacts" -> {
                         bgExecutor.execute {
                             val data = ContactsReader.readContacts(this)
@@ -214,6 +220,19 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(bytes) }
                             } catch (e: Exception) {
                                 runOnUiThread { result.error("PDF_ERROR", e.message, null) }
+                            }
+                        }
+                    }
+
+                    "createPdfFromImages" -> {
+                        val imagePaths = call.argument<List<String>>("imagePaths") ?: emptyList()
+                        val outputPath = call.argument<String>("outputPath") ?: ""
+                        bgExecutor.execute {
+                            try {
+                                val pages = PdfRendererHelper.createPdfFromImages(imagePaths, outputPath)
+                                runOnUiThread { result.success(pages) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("PDF_CREATE_ERROR", e.message, null) }
                             }
                         }
                     }
@@ -374,7 +393,8 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == requestCodePermissions) {
             if (::stepCounterManager.isInitialized) {
-                stepCounterManager.startListening()
+                stepCounterManager.startListening(foreground = true)
+                stepEventsSink?.success(stepCounterManager.getTodayStepSummary())
             }
             pendingPermissionResult?.success(true)
             pendingPermissionResult = null
@@ -382,6 +402,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (::stepCounterManager.isInitialized) {
+            stepCounterManager.stopListening()
+        }
         if (::soundEffectsManager.isInitialized) {
             soundEffectsManager.release()
         }

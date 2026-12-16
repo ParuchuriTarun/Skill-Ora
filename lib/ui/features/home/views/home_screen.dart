@@ -48,7 +48,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _canvasBg = SkillOraColors.clayCanvas;
+  Color get _canvasBg => SkillOraColors.clayCanvas;
 
   late final ScrollController _scrollCtrl = ScrollController()
     ..addListener(_onScrollChanged);
@@ -191,7 +191,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     if (nextValue == 100 && previous < 100) {
       SoundFx.success();
-      await widget.repository?.markActivityToday();
     }
   }
 
@@ -302,28 +301,72 @@ class _HomeScreenState extends State<HomeScreen> {
                                 onTap: () => _showStreakSheet(context),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 11,
+                                    horizontal: 12,
                                     vertical: 7,
                                   ),
-                                  decoration: clayBoxDecoration(
-                                    radius: SkillOraRadii.pill,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      SkillOraRadii.pill,
+                                    ),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: SkillOraColors.isDark
+                                          ? const [
+                                              Color(0xFF4A1D0B),
+                                              Color(0xFF2E1106),
+                                            ]
+                                          : const [
+                                              Color(0xFFFFF7ED),
+                                              Color(0xFFFFEDD5),
+                                            ],
+                                    ),
+                                    border: Border.all(
+                                      color: SkillOraColors.isDark
+                                          ? const Color(0xFFFB923C)
+                                              .withValues(alpha: 0.7)
+                                          : const Color(0xFFFB923C),
+                                      width: 1.4,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFFF97316)
+                                            .withValues(alpha: 0.24),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(
-                                        Icons.local_fire_department_rounded,
-                                        size: 16,
-                                        color: SkillOraColors.primary,
+                                      ShaderMask(
+                                        shaderCallback: (bounds) =>
+                                            const LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Color(0xFFFACC15),
+                                            Color(0xFFF97316),
+                                            Color(0xFFDC2626),
+                                          ],
+                                        ).createShader(bounds),
+                                        child: const Icon(
+                                          Icons.local_fire_department_rounded,
+                                          size: 18,
+                                          color: Colors.white,
+                                        ),
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
                                         '${_streak.currentDays}d streak',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: SkillOraColors.primary,
-                                          fontFeatures: [
+                                          fontWeight: FontWeight.w900,
+                                          color: SkillOraColors.isDark
+                                              ? const Color(0xFFFDBA74)
+                                              : const Color(0xFFEA580C),
+                                          fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
                                         ),
@@ -412,7 +455,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               bgColor: SkillOraColors.primarySoft,
                             ),
                             const SizedBox(width: 12),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Add a goal',
                                 style: TextStyle(
@@ -422,7 +465,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ),
                             ),
-                            const Icon(
+                            Icon(
                               Icons.add_circle_outline_rounded,
                               color: SkillOraColors.primary,
                             ),
@@ -437,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(SkillOraSpacing.lg),
                         decoration: _cardDecoration(radius: 20),
-                        child: const Row(
+                        child: Row(
                           children: [
                             _IconSquircle(
                               icon: Icons.visibility_outlined,
@@ -557,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    const _IconSquircle(
+                                    _IconSquircle(
                                       icon: Icons.timelapse_rounded,
                                       color: SkillOraColors.primary,
                                       bgColor: SkillOraColors.primarySoft,
@@ -565,7 +608,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       iconSize: 15,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
                                         'Screen Time',
                                         maxLines: 1,
@@ -619,7 +662,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    const _IconSquircle(
+                                    _IconSquircle(
                                       icon: Icons.directions_walk_rounded,
                                       color: SkillOraColors.primary,
                                       bgColor: SkillOraColors.primarySoft,
@@ -627,7 +670,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       iconSize: 15,
                                     ),
                                     const SizedBox(width: 8),
-                                    const Expanded(
+                                    Expanded(
                                       child: Text(
                                         'Steps',
                                         maxLines: 1,
@@ -685,7 +728,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Courses',
                                       style: TextStyle(
                                         fontSize: 13,
@@ -742,11 +785,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
                                     ),
-                                    side: const BorderSide(
+                                    side: BorderSide(
                                       color: SkillOraColors.border,
                                     ),
                                   ),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.play_arrow_rounded,
                                     size: 18,
                                     color: SkillOraColors.primary,
@@ -790,7 +833,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       ListTile(
                         onTap: () => _go(2, 0),
-                        leading: const _IconSquircle(
+                        leading: _IconSquircle(
                           icon: Icons.timer_outlined,
                           color: SkillOraColors.primary,
                           bgColor: SkillOraColors.primarySoft,
@@ -805,7 +848,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               : formatMinutesCompact(
                                   focusVm.focusMinutesToday,
                                 ),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
                             color: SkillOraColors.textPrimary,
@@ -815,7 +858,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       ListTile(
                         onTap: () => _go(3, 1),
-                        leading: const _IconSquircle(
+                        leading: _IconSquircle(
                             icon: Icons.alarm_rounded,
                             color: SkillOraColors.primary,
                             bgColor: SkillOraColors.primarySoft,
@@ -858,8 +901,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await showClayPopupDialog<void>(
       context: context,
-      backgroundColor: SkillOraColors.surface,
-      builder: (ctx) => Padding(
+      backgroundColor: SkillOraColors.claySurface,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: SkillOraColors.isDark
+                ? const [Color(0xFF281710), Color(0xFF152238)]
+                : const [Color(0xFFFFF8F1), Colors.white],
+          ),
+        ),
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -867,24 +919,63 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
               children: [
-                const Icon(
-                  Icons.local_fire_department_rounded,
-                  color: SkillOraColors.primary,
-                  size: 26,
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFFFDE047),
+                        Color(0xFFF97316),
+                        Color(0xFFDC2626),
+                      ],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFF97316).withValues(alpha: 0.36),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.local_fire_department_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Text(
                   '${_streak.currentDays} Day Streak',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.w900,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: SkillOraColors.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 const Spacer(),
-                StatusPill(
-                  label: 'Best ${_streak.bestDays}d',
-                  filled: true,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF97316),
+                    borderRadius: BorderRadius.circular(SkillOraRadii.pill),
+                  ),
+                  child: Text(
+                    'Best ${_streak.bestDays}d',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -897,32 +988,53 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Column(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: active
-                            ? SkillOraColors.primary
-                            : SkillOraColors.surfaceAlt,
+                        gradient: active
+                            ? const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0xFFFBBF24),
+                                  Color(0xFFF97316),
+                                  Color(0xFFEA580C),
+                                ],
+                              )
+                            : null,
+                        color: active ? null : SkillOraColors.surfaceAlt,
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: active
-                              ? SkillOraColors.primary
-                              : SkillOraColors.border,
-                        ),
+                        border: active
+                            ? null
+                            : Border.all(color: SkillOraColors.border),
+                        boxShadow: active
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFFF97316)
+                                      .withValues(alpha: 0.34),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
                       ),
                       child: Icon(
-                        active ? Icons.check_rounded : Icons.circle_outlined,
-                        size: active ? 18 : 10,
+                        active
+                            ? Icons.local_fire_department_rounded
+                            : Icons.circle_outlined,
+                        size: active ? 20 : 10,
                         color: active ? Colors.white : SkillOraColors.border,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       weekdayShort[day.weekday - 1],
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: SkillOraColors.textSecondary,
+                        fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                        color: active
+                            ? const Color(0xFFEA580C)
+                            : SkillOraColors.textSecondary,
                       ),
                     ),
                   ],
@@ -940,132 +1052,176 @@ class _HomeScreenState extends State<HomeScreen> {
     final titleCtrl = TextEditingController(text: goalTitle);
     int pct = widget.userProfile.progressForGoal(goalTitle);
 
-    await showDialog<void>(
+    await showClayPopupDialog<void>(
       context: context,
+      backgroundColor: SkillOraColors.clayCanvas,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Dialog(
-          backgroundColor: SkillOraColors.surface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: const BorderSide(color: SkillOraColors.border),
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+        builder: (ctx, setDialogState) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: clayBoxDecoration(active: true, radius: 12),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.track_changes_rounded,
+                      size: 19,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Edit Goal',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
+                        color: SkillOraColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  ClayIconButton(
+                    tooltip: 'Delete Goal',
+                    size: 36,
+                    iconSize: 18,
+                    icon: Icons.delete_outline_rounded,
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final remaining = widget.userProfile.goals
+                          .where(
+                            (g) =>
+                                g.toLowerCase() != goalTitle.toLowerCase(),
+                          )
+                          .toList();
+                      await widget.onProfileUpdated(
+                        widget.userProfile.withGoalsUpdated(remaining),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ClayCard(
+                padding: const EdgeInsets.all(14),
+                radius: 20,
+                child: TextField(
+                  controller: titleCtrl,
+                  onChanged: (_) => setDialogState(() {}),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Goal Title',
+                    prefixIcon: Icon(Icons.flag_rounded),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ClayCard(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                radius: 22,
+                child: Column(
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Edit Goal',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
+                    Row(
+                      children: [
+                        Text(
+                          'Progress',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: SkillOraColors.textSecondary,
+                          ),
+                        ),
+                        const Spacer(),
+                        StatusPill(label: '$pct%', filled: true),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: SizedBox(
+                        width: 220,
+                        child: SemiCircularGoalGauge(
+                          label: titleCtrl.text.trim().isEmpty
+                              ? goalTitle
+                              : titleCtrl.text.trim(),
+                          progressPercent: pct,
+                          height: 112,
+                          onProgressPreview: (v) =>
+                              setDialogState(() => pct = v),
+                          onProgressCommitted: (v) =>
+                              setDialogState(() => pct = v),
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Delete Goal',
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        final remaining = widget.userProfile.goals
-                            .where(
-                              (g) =>
-                                  g.toLowerCase() != goalTitle.toLowerCase(),
-                            )
-                            .toList();
-                        await widget.onProfileUpdated(
-                          widget.userProfile.withGoalsUpdated(remaining),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.delete_outline_rounded,
-                        color: SkillOraColors.danger,
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close_rounded),
+                    const SizedBox(height: 6),
+                    Slider(
+                      value: pct.toDouble(),
+                      min: 0,
+                      max: 100,
+                      divisions: 100,
+                      label: '$pct%',
+                      onChanged: (v) =>
+                          setDialogState(() => pct = v.round()),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: titleCtrl,
-                  onChanged: (_) => setDialogState(() {}),
-                  decoration: const InputDecoration(labelText: 'Goal'),
-                ),
-                const SizedBox(height: 16),
-                Center(
-                  child: SizedBox(
-                    width: 220,
-                    child: SemiCircularGoalGauge(
-                      label: titleCtrl.text.trim().isEmpty
-                          ? goalTitle
-                          : titleCtrl.text.trim(),
-                      progressPercent: pct,
-                      height: 112,
-                      onProgressPreview: (v) => setDialogState(() => pct = v),
-                      onProgressCommitted: (v) => setDialogState(() => pct = v),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancel'),
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Slider(
-                  value: pct.toDouble(),
-                  min: 0,
-                  max: 100,
-                  divisions: 100,
-                  label: '$pct%',
-                  onChanged: (v) => setDialogState(() => pct = v.round()),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: const Text('Cancel'),
-                      ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final nextTitle =
+                            titleCtrl.text.replaceAll(',', ' ').trim();
+                        if (nextTitle.isEmpty) return;
+                        HapticFeedback.lightImpact();
+                        Navigator.pop(ctx);
+                        final goals = widget.userProfile.goals;
+                        final replaced = <String>[
+                          for (final g in goals)
+                            g.toLowerCase() == goalTitle.toLowerCase()
+                                ? nextTitle
+                                : g,
+                        ];
+                        final prevPct =
+                            widget.userProfile.progressForGoal(goalTitle);
+                        await widget.onProfileUpdated(
+                          widget.userProfile.withGoalsUpdated(
+                            replaced,
+                            overrideProgresses: {nextTitle: pct},
+                          ),
+                        );
+                        if (pct == 100 && prevPct < 100) {
+                          SoundFx.success();
+                        }
+                      },
+                      child: const Text('Save'),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () async {
-                          final nextTitle =
-                              titleCtrl.text.replaceAll(',', ' ').trim();
-                          if (nextTitle.isEmpty) return;
-                          HapticFeedback.lightImpact();
-                          Navigator.pop(ctx);
-                          final goals = widget.userProfile.goals;
-                          final replaced = <String>[
-                            for (final g in goals)
-                              g.toLowerCase() == goalTitle.toLowerCase()
-                                  ? nextTitle
-                                  : g,
-                          ];
-                          final prevPct =
-                              widget.userProfile.progressForGoal(goalTitle);
-                          await widget.onProfileUpdated(
-                            widget.userProfile.withGoalsUpdated(
-                              replaced,
-                              overrideProgresses: {nextTitle: pct},
-                            ),
-                          );
-                          if (pct == 100 && prevPct < 100) {
-                            await widget.repository?.markActivityToday();
-                          }
-                        },
-                        child: const Text('Save'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -1084,7 +1240,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     await showClayPopupDialog<void>(
       context: context,
-      backgroundColor: SkillOraColors.surface,
+      backgroundColor: SkillOraColors.clayCanvas,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           void commitInput() {
@@ -1110,27 +1266,45 @@ class _HomeScreenState extends State<HomeScreen> {
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Manage & Order Goals',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: clayBoxDecoration(active: true, radius: 12),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.flag_rounded,
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Manage & Order Goals',
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.3,
+                          color: SkillOraColors.textPrimary,
                         ),
                       ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  GoalTagInput(
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClayCard(
+                  padding: const EdgeInsets.all(10),
+                  radius: 22,
+                  child: GoalTagInput(
                     goals: goals,
                     controller: ctrl,
                     focusNode: focusNode,
@@ -1185,37 +1359,38 @@ class _HomeScreenState extends State<HomeScreen> {
                       notice = null;
                     }),
                   ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () async {
-                      if (ctrl.text.trim().isNotEmpty) {
-                        commitInput();
-                      }
-                      HapticFeedback.lightImpact();
-                      Navigator.pop(ctx);
-                      final existing = widget.userProfile.goals
-                          .map((e) => e.toLowerCase())
-                          .toSet();
-                      final newOverrides = <String, int>{
-                        for (final g in goals)
-                          if (!existing.contains(g.toLowerCase())) g: 0,
-                      };
-                      final nextHidden = goals
-                          .where((g) => hiddenSet.contains(g.toLowerCase()))
-                          .toList(growable: false);
-                      await widget.onProfileUpdated(
-                        widget.userProfile
-                            .withGoalsUpdated(
-                              goals,
-                              overrideProgresses: newOverrides,
-                            )
-                            .copyWith(hiddenOverviewGoals: nextHidden),
-                      );
-                    },
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () async {
+                    if (ctrl.text.trim().isNotEmpty) {
+                      commitInput();
+                    }
+                    HapticFeedback.lightImpact();
+                    Navigator.pop(ctx);
+                    final existing = widget.userProfile.goals
+                        .map((e) => e.toLowerCase())
+                        .toSet();
+                    final newOverrides = <String, int>{
+                      for (final g in goals)
+                        if (!existing.contains(g.toLowerCase())) g: 0,
+                    };
+                    final nextHidden = goals
+                        .where((g) => hiddenSet.contains(g.toLowerCase()))
+                        .toList(growable: false);
+                    await widget.onProfileUpdated(
+                      widget.userProfile
+                          .withGoalsUpdated(
+                            goals,
+                            overrideProgresses: newOverrides,
+                          )
+                          .copyWith(hiddenOverviewGoals: nextHidden),
+                    );
+                  },
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -1246,7 +1421,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.settings_rounded,
                     color: SkillOraColors.primary,
                   ),
@@ -1445,7 +1620,7 @@ class _AppSetupProgressCard extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const _IconSquircle(
+                        _IconSquircle(
                           icon: Icons.explore_rounded,
                           color: SkillOraColors.primary,
                           bgColor: SkillOraColors.primarySoft,
@@ -1453,7 +1628,7 @@ class _AppSetupProgressCard extends StatelessWidget {
                           iconSize: 17,
                         ),
                         const SizedBox(width: 10),
-                        const Text(
+                        Text(
                           'App Setup',
                           style: TextStyle(
                             fontSize: 15,
@@ -1464,7 +1639,7 @@ class _AppSetupProgressCard extends StatelessWidget {
                         const Spacer(),
                         Text(
                           allDone ? 'Complete' : '$doneCount/$total',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                             color: SkillOraColors.primary,
@@ -1475,7 +1650,7 @@ class _AppSetupProgressCard extends StatelessWidget {
                         AnimatedRotation(
                           turns: expanded ? 0.5 : 0.0,
                           duration: const Duration(milliseconds: 220),
-                          child: const Icon(
+                          child: Icon(
                             Icons.keyboard_arrow_down_rounded,
                             color: SkillOraColors.textSecondary,
                           ),
@@ -1546,7 +1721,7 @@ class _AppSetupProgressCard extends StatelessWidget {
                                     : null,
                               ),
                             ),
-                            trailing: const Icon(
+                            trailing: Icon(
                               Icons.chevron_right_rounded,
                               size: 18,
                               color: SkillOraColors.textTertiary,

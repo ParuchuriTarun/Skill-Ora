@@ -1,3 +1,55 @@
+import 'dart:convert';
+
+class VideoPdfAttachment {
+  const VideoPdfAttachment({
+    required this.id,
+    required this.title,
+    required this.filePath,
+    this.pageCount = 1,
+    required this.createdAtMs,
+  });
+
+  final String id;
+  final String title;
+  final String filePath;
+  final int pageCount;
+  final int createdAtMs;
+
+  VideoPdfAttachment copyWith({
+    String? id,
+    String? title,
+    String? filePath,
+    int? pageCount,
+    int? createdAtMs,
+  }) {
+    return VideoPdfAttachment(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      filePath: filePath ?? this.filePath,
+      pageCount: pageCount ?? this.pageCount,
+      createdAtMs: createdAtMs ?? this.createdAtMs,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'filePath': filePath,
+        'pageCount': pageCount,
+        'createdAtMs': createdAtMs,
+      };
+
+  factory VideoPdfAttachment.fromMap(Map<String, dynamic> map) {
+    return VideoPdfAttachment(
+      id: (map['id'] as String?) ?? '',
+      title: (map['title'] as String?) ?? 'Notes PDF',
+      filePath: (map['filePath'] as String?) ?? '',
+      pageCount: (map['pageCount'] as int?) ?? 1,
+      createdAtMs: (map['createdAtMs'] as int?) ?? 0,
+    );
+  }
+}
+
 class Course {
   const Course({
     required this.id,
@@ -63,7 +115,10 @@ class Course {
         'created_at_ms': createdAtMs,
       };
 
-  factory Course.fromMap(Map<String, dynamic> map, {List<CourseVideo> videos = const []}) {
+  factory Course.fromMap(
+    Map<String, dynamic> map, {
+    List<CourseVideo> videos = const [],
+  }) {
     return Course(
       id: map['id'] as String,
       title: map['title'] as String,
@@ -91,7 +146,12 @@ class CourseVideo {
     this.notes = '',
     this.understandingRating = 0,
     this.lastUpdatedMs = 0,
+    this.watchedFraction = 0.0,
+    this.lastPositionSec = 0,
+    this.pdfAttachments = const [],
   });
+
+  static const double completionWatchThreshold = 0.80;
 
   final String id;
   final String courseId;
@@ -105,11 +165,18 @@ class CourseVideo {
   final String notes;
   final int understandingRating; // 0 = unrated, 1..5 = clarity level
   final int lastUpdatedMs;
+  final double watchedFraction; // 0.0 .. 1.0 verified playback progress
+  final int lastPositionSec;
+  final List<VideoPdfAttachment> pdfAttachments;
 
-  String get thumbnailUrl =>
-      youtubeVideoId.isEmpty
-          ? ''
-          : 'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg';
+  int get watchedPercent => (watchedFraction.clamp(0.0, 1.0) * 100).round();
+
+  bool get hasWatchedEnough =>
+      isCompleted || watchedFraction >= completionWatchThreshold;
+
+  String get thumbnailUrl => youtubeVideoId.isEmpty
+      ? ''
+      : 'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg';
 
   CourseVideo copyWith({
     String? id,
@@ -124,6 +191,9 @@ class CourseVideo {
     String? notes,
     int? understandingRating,
     int? lastUpdatedMs,
+    double? watchedFraction,
+    int? lastPositionSec,
+    List<VideoPdfAttachment>? pdfAttachments,
   }) {
     return CourseVideo(
       id: id ?? this.id,
@@ -138,6 +208,9 @@ class CourseVideo {
       notes: notes ?? this.notes,
       understandingRating: understandingRating ?? this.understandingRating,
       lastUpdatedMs: lastUpdatedMs ?? this.lastUpdatedMs,
+      watchedFraction: watchedFraction ?? this.watchedFraction,
+      lastPositionSec: lastPositionSec ?? this.lastPositionSec,
+      pdfAttachments: pdfAttachments ?? this.pdfAttachments,
     );
   }
 
@@ -154,9 +227,26 @@ class CourseVideo {
         'notes': notes,
         'understanding_rating': understandingRating,
         'last_updated_ms': lastUpdatedMs,
+        'watched_fraction': watchedFraction.clamp(0.0, 1.0),
+        'last_position_sec': lastPositionSec,
+        'pdf_attachments_json':
+            jsonEncode(pdfAttachments.map((e) => e.toMap()).toList()),
       };
 
   factory CourseVideo.fromMap(Map<String, dynamic> map) {
+    final rawPdfs = map['pdf_attachments_json'] as String?;
+    var parsedPdfs = <VideoPdfAttachment>[];
+    if (rawPdfs != null && rawPdfs.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawPdfs) as List<dynamic>;
+        parsedPdfs = decoded
+            .whereType<Map<String, dynamic>>()
+            .map(VideoPdfAttachment.fromMap)
+            .where((a) => a.filePath.isNotEmpty)
+            .toList(growable: false);
+      } catch (_) {}
+    }
+
     return CourseVideo(
       id: map['id'] as String,
       courseId: map['course_id'] as String,
@@ -170,6 +260,10 @@ class CourseVideo {
       notes: (map['notes'] as String?) ?? '',
       understandingRating: (map['understanding_rating'] as int?) ?? 0,
       lastUpdatedMs: (map['last_updated_ms'] as int?) ?? 0,
+      watchedFraction:
+          ((map['watched_fraction'] as num?)?.toDouble() ?? 0.0).clamp(0.0, 1.0),
+      lastPositionSec: (map['last_position_sec'] as int?) ?? 0,
+      pdfAttachments: parsedPdfs,
     );
   }
 }

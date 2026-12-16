@@ -1,32 +1,52 @@
 import 'package:flutter/material.dart';
 
-/// Blue & White palette harmonized with the Skill Ora Logo.
+/// Blue & White (with oceanic slate Dark Mode) palette harmonized with Skill Ora.
 class SkillOraColors {
+  static bool isDark = false;
+
   // Soft Claymorphism Canvas & Surfaces
-  static const bg = Color(0xFFECF3FC);
-  static const clayCanvas = Color(0xFFECF3FC);
-  static const claySurface = Color(0xFFF9FCFF);
-  static const clayTrack = Color(0xFFDDE9F8);
-  static const clayShadow = Color(0xFF9BB6DA);
-  static const surface = Color(0xFFFFFFFF);
-  static const surfaceAlt = Color(0xFFF2F7FD);
-  static const border = Color(0xFFD8E6F7);
+  static Color get bg =>
+      isDark ? const Color(0xFF0B1322) : const Color(0xFFECF3FC);
+  static Color get clayCanvas =>
+      isDark ? const Color(0xFF0B1322) : const Color(0xFFECF3FC);
+  static Color get claySurface =>
+      isDark ? const Color(0xFF152238) : const Color(0xFFF9FCFF);
+  static Color get clayTrack =>
+      isDark ? const Color(0xFF1C2C46) : const Color(0xFFDDE9F8);
+  static Color get clayShadow =>
+      isDark ? const Color(0xFF030710) : const Color(0xFF9BB6DA);
+  static Color get surface =>
+      isDark ? const Color(0xFF152238) : const Color(0xFFFFFFFF);
+  static Color get surfaceAlt =>
+      isDark ? const Color(0xFF1C2D47) : const Color(0xFFF2F7FD);
+  static Color get border =>
+      isDark ? const Color(0xFF283D5E) : const Color(0xFFD8E6F7);
 
   // Ocean Blue Brand Accent (matched to Logo.png)
-  static const primary = Color(0xFF258BE6);
-  static const primarySoft = Color(0xFFE6F2FD);
-  static const primaryMuted = Color(0xFFB5D9FA);
+  static Color get primary =>
+      isDark ? const Color(0xFF3B9CF4) : const Color(0xFF258BE6);
+  static Color get primarySoft =>
+      isDark ? const Color(0xFF183052) : const Color(0xFFE6F2FD);
+  static Color get primaryMuted =>
+      isDark ? const Color(0xFF284D80) : const Color(0xFFB5D9FA);
 
   // Complementary Blues
-  static const secondary = Color(0xFF1A6EC4);
-  static const success = Color(0xFF258BE6);
-  static const warning = Color(0xFF1E40AF);
-  static const danger = Color(0xFF132642);
+  static Color get secondary =>
+      isDark ? const Color(0xFF38BDF8) : const Color(0xFF1A6EC4);
+  static Color get success =>
+      isDark ? const Color(0xFF3B9CF4) : const Color(0xFF258BE6);
+  static Color get warning =>
+      isDark ? const Color(0xFF60A5FA) : const Color(0xFF1E40AF);
+  static Color get danger =>
+      isDark ? const Color(0xFFF87171) : const Color(0xFF132642);
 
-  // Crisp Deep Navy-Ink Typography on White
-  static const textPrimary = Color(0xFF132642);
-  static const textSecondary = Color(0xFF4D6485);
-  static const textTertiary = Color(0xFF7E94B2);
+  // Crisp Typography
+  static Color get textPrimary =>
+      isDark ? const Color(0xFFF1F6FE) : const Color(0xFF132642);
+  static Color get textSecondary =>
+      isDark ? const Color(0xFFA3B8D4) : const Color(0xFF4D6485);
+  static Color get textTertiary =>
+      isDark ? const Color(0xFF7289A8) : const Color(0xFF7E94B2);
 }
 
 /// 8-point spacing scale.
@@ -50,71 +70,107 @@ class SkillOraRadii {
 }
 
 class SkillOraTheme {
-  static ThemeData lightTheme() {
-    const scheme = ColorScheme.light(
-      primary: SkillOraColors.primary,
-      secondary: SkillOraColors.secondary,
-      surface: SkillOraColors.surface,
-      error: SkillOraColors.danger,
-      onPrimary: Colors.white,
-      onSecondary: Colors.white,
-      onSurface: SkillOraColors.textPrimary,
-    );
+  static ThemeData lightTheme() => _buildTheme(dark: false);
+
+  static ThemeData darkTheme() => _buildTheme(dark: true);
+
+  static ThemeData _buildTheme({required bool dark}) {
+    final bgColor = dark ? const Color(0xFF0B1322) : const Color(0xFFECF3FC);
+    final surfaceColor =
+        dark ? const Color(0xFF152238) : const Color(0xFFFFFFFF);
+    final surfaceAltColor =
+        dark ? const Color(0xFF1C2D47) : const Color(0xFFF2F7FD);
+    final claySurfaceColor =
+        dark ? const Color(0xFF152238) : const Color(0xFFF9FCFF);
+    final borderColor =
+        dark ? const Color(0xFF283D5E) : const Color(0xFFD8E6F7);
+    final primaryColor =
+        dark ? const Color(0xFF3B9CF4) : const Color(0xFF258BE6);
+    final secondaryColor =
+        dark ? const Color(0xFF38BDF8) : const Color(0xFF1A6EC4);
+    final dangerColor =
+        dark ? const Color(0xFFF87171) : const Color(0xFF132642);
+    final textPrimaryColor =
+        dark ? const Color(0xFFF1F6FE) : const Color(0xFF132642);
+    final textSecondaryColor =
+        dark ? const Color(0xFFA3B8D4) : const Color(0xFF4D6485);
+    final textTertiaryColor =
+        dark ? const Color(0xFF7289A8) : const Color(0xFF7E94B2);
+
+    final scheme = dark
+        ? ColorScheme.dark(
+            primary: primaryColor,
+            secondary: secondaryColor,
+            surface: surfaceColor,
+            error: dangerColor,
+            onPrimary: Colors.white,
+            onSecondary: Colors.white,
+            onSurface: textPrimaryColor,
+          )
+        : ColorScheme.light(
+            primary: primaryColor,
+            secondary: secondaryColor,
+            surface: surfaceColor,
+            error: dangerColor,
+            onPrimary: Colors.white,
+            onSecondary: Colors.white,
+            onSurface: textPrimaryColor,
+          );
 
     const tabular = [FontFeature.tabularFigures()];
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: dark ? Brightness.dark : Brightness.light,
       colorScheme: scheme,
-      scaffoldBackgroundColor: SkillOraColors.bg,
-      splashColor: SkillOraColors.primary.withValues(alpha: 0.08),
+      scaffoldBackgroundColor: bgColor,
+      splashColor: primaryColor.withValues(alpha: 0.08),
       highlightColor: Colors.transparent,
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         displaySmall: TextStyle(
           fontSize: 32,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.7,
           height: 1.15,
           fontFeatures: tabular,
-          color: SkillOraColors.textPrimary,
+          color: textPrimaryColor,
         ),
         headlineSmall: TextStyle(
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           height: 1.2,
-          color: SkillOraColors.textPrimary,
+          color: textPrimaryColor,
         ),
         titleMedium: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.1,
           height: 1.3,
-          color: SkillOraColors.textPrimary,
+          color: textPrimaryColor,
         ),
         bodyMedium: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w400,
           height: 1.5,
-          color: SkillOraColors.textPrimary,
+          color: textPrimaryColor,
         ),
         bodySmall: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w400,
           height: 1.4,
-          color: SkillOraColors.textSecondary,
+          color: textSecondaryColor,
         ),
         labelSmall: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.9,
-          color: SkillOraColors.textTertiary,
+          color: textTertiaryColor,
         ),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: SkillOraColors.bg,
-        foregroundColor: SkillOraColors.textPrimary,
+      appBarTheme: AppBarTheme(
+        backgroundColor: bgColor,
+        foregroundColor: textPrimaryColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
@@ -122,20 +178,25 @@ class SkillOraTheme {
           fontSize: 22,
           fontWeight: FontWeight.w800,
           letterSpacing: -0.4,
-          color: SkillOraColors.textPrimary,
+          color: textPrimaryColor,
         ),
       ),
       cardTheme: CardThemeData(
-        color: SkillOraColors.claySurface,
+        color: claySurfaceColor,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.9), width: 1.5),
+          side: BorderSide(
+            color: dark
+                ? const Color(0xFF2D4367).withValues(alpha: 0.85)
+                : Colors.white.withValues(alpha: 0.9),
+            width: 1.5,
+          ),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: SkillOraColors.border,
+      dividerTheme: DividerThemeData(
+        color: borderColor,
         thickness: 1,
         space: 1,
       ),
@@ -143,18 +204,18 @@ class SkillOraTheme {
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return SkillOraColors.primary;
+              return primaryColor;
             }
-            return SkillOraColors.surfaceAlt;
+            return surfaceAltColor;
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
               return Colors.white;
             }
-            return SkillOraColors.textPrimary;
+            return textPrimaryColor;
           }),
           side: WidgetStateProperty.all(
-            const BorderSide(color: SkillOraColors.border),
+            BorderSide(color: borderColor),
           ),
           shape: WidgetStateProperty.all(
             RoundedRectangleBorder(
@@ -165,28 +226,27 @@ class SkillOraTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: SkillOraColors.surfaceAlt,
+        fillColor: surfaceAltColor,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        labelStyle: const TextStyle(color: SkillOraColors.textSecondary),
-        hintStyle: const TextStyle(color: SkillOraColors.textTertiary),
+        labelStyle: TextStyle(color: textSecondaryColor),
+        hintStyle: TextStyle(color: textTertiaryColor),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SkillOraRadii.md),
-          borderSide: const BorderSide(color: SkillOraColors.border),
+          borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SkillOraRadii.md),
-          borderSide: const BorderSide(color: SkillOraColors.border),
+          borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SkillOraRadii.md),
-          borderSide:
-              const BorderSide(color: SkillOraColors.primary, width: 1.6),
+          borderSide: BorderSide(color: primaryColor, width: 1.6),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: SkillOraColors.primary,
+          backgroundColor: primaryColor,
           foregroundColor: Colors.white,
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           shape: RoundedRectangleBorder(
@@ -198,9 +258,9 @@ class SkillOraTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: SkillOraColors.primary,
-          backgroundColor: SkillOraColors.surface,
-          side: const BorderSide(color: SkillOraColors.border, width: 1.2),
+          foregroundColor: primaryColor,
+          backgroundColor: surfaceColor,
+          side: BorderSide(color: borderColor, width: 1.2),
           textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SkillOraRadii.md),
@@ -210,50 +270,50 @@ class SkillOraTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: SkillOraColors.primary,
+          foregroundColor: primaryColor,
           textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return SkillOraColors.primary;
+            return primaryColor;
           }
           return Colors.transparent;
         }),
         checkColor: WidgetStateProperty.all(Colors.white),
-        side: const BorderSide(color: SkillOraColors.textSecondary, width: 1.5),
+        side: BorderSide(color: textSecondaryColor, width: 1.5),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Colors.white;
-          return SkillOraColors.textSecondary;
+          return textSecondaryColor;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return SkillOraColors.primary;
+            return primaryColor;
           }
-          return SkillOraColors.surfaceAlt;
+          return surfaceAltColor;
         }),
-        trackOutlineColor: WidgetStateProperty.all(SkillOraColors.border),
+        trackOutlineColor: WidgetStateProperty.all(borderColor),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: SkillOraColors.primary,
-        inactiveTrackColor: SkillOraColors.surfaceAlt,
-        thumbColor: SkillOraColors.primary,
-        overlayColor: SkillOraColors.primary.withValues(alpha: 0.14),
+        activeTrackColor: primaryColor,
+        inactiveTrackColor: surfaceAltColor,
+        thumbColor: primaryColor,
+        overlayColor: primaryColor.withValues(alpha: 0.14),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: SkillOraColors.surfaceAlt,
-        selectedColor: SkillOraColors.primary,
-        side: const BorderSide(color: SkillOraColors.border),
+        backgroundColor: surfaceAltColor,
+        selectedColor: primaryColor,
+        side: BorderSide(color: borderColor),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SkillOraRadii.pill),
         ),
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          color: SkillOraColors.textPrimary,
+          color: textPrimaryColor,
         ),
         secondaryLabelStyle: const TextStyle(
           fontSize: 12.5,
@@ -262,11 +322,11 @@ class SkillOraTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: SkillOraColors.surface,
+        backgroundColor: surfaceColor,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SkillOraRadii.xl),
-          side: const BorderSide(color: SkillOraColors.border),
+          side: BorderSide(color: borderColor),
         ),
       ),
     );

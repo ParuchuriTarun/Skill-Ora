@@ -74,24 +74,36 @@ class StepSummaryReport {
     this.todaySteps = 0,
     this.hasSensor = false,
     this.hasPermission = false,
+    this.isTracking = true,
     this.history = const [],
+    this.history30 = const [],
   });
 
   final int todaySteps;
   final bool hasSensor;
   final bool hasPermission;
+  final bool isTracking;
   final List<DailyStepPoint> history;
+  final List<DailyStepPoint> history30;
 
   factory StepSummaryReport.fromMap(Map<dynamic, dynamic> map) {
     final histRaw = (map['history'] as List<dynamic>?) ?? [];
+    final hist30Raw = (map['history30'] as List<dynamic>?) ?? [];
+    final history7 = histRaw
+        .whereType<Map<dynamic, dynamic>>()
+        .map(DailyStepPoint.fromMap)
+        .toList();
+    final history30 = hist30Raw
+        .whereType<Map<dynamic, dynamic>>()
+        .map(DailyStepPoint.fromMap)
+        .toList();
     return StepSummaryReport(
       todaySteps: (map['todaySteps'] as num?)?.toInt() ?? 0,
       hasSensor: (map['hasSensor'] as bool?) ?? false,
       hasPermission: (map['hasPermission'] as bool?) ?? false,
-      history: histRaw
-          .whereType<Map<dynamic, dynamic>>()
-          .map(DailyStepPoint.fromMap)
-          .toList(),
+      isTracking: (map['isTracking'] as bool?) ?? true,
+      history: history7,
+      history30: history30.isNotEmpty ? history30 : history7,
     );
   }
 }
@@ -310,6 +322,19 @@ class NativeBridgeService {
     }
   }
 
+  Future<StepSummaryReport> setStepTrackingEnabled(bool enabled) async {
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'setStepTrackingEnabled',
+        {'enabled': enabled},
+      );
+      if (res == null) return StepSummaryReport(isTracking: enabled);
+      return StepSummaryReport.fromMap(res);
+    } on MissingPluginException {
+      return StepSummaryReport(isTracking: enabled);
+    }
+  }
+
   Future<ContactsReport> getContacts() async {
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>('getContacts');
@@ -338,6 +363,18 @@ class NativeBridgeService {
       });
     } on MissingPluginException {
       return null;
+    }
+  }
+
+  Future<int> createPdfFromImages(List<String> imagePaths, String outputPath) async {
+    try {
+      final pages = await _channel.invokeMethod<int>('createPdfFromImages', {
+        'imagePaths': imagePaths,
+        'outputPath': outputPath,
+      });
+      return pages ?? 0;
+    } on MissingPluginException {
+      return 0;
     }
   }
 }

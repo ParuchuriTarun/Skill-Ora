@@ -12,12 +12,14 @@ class SkillBadgeEmblem extends StatelessWidget {
     this.size = 54,
     this.unlocked = true,
     this.showShine = false,
+    this.shinePhase = 0.0,
   });
 
   final SkillBadge badge;
   final double size;
   final bool unlocked;
   final bool showShine;
+  final double shinePhase;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,7 @@ class SkillBadgeEmblem extends StatelessWidget {
               color: badge.color,
               unlocked: unlocked,
               showShine: showShine,
+              shinePhase: shinePhase,
             ),
           ),
           Icon(
@@ -63,12 +66,14 @@ class _BadgeShapePainter extends CustomPainter {
     required this.color,
     required this.unlocked,
     required this.showShine,
+    this.shinePhase = 0.0,
   });
 
   final String badgeId;
   final Color color;
   final bool unlocked;
   final bool showShine;
+  final double shinePhase;
 
   Path _buildShapePath(Size size) {
     final w = size.width;
@@ -216,7 +221,7 @@ class _BadgeShapePainter extends CustomPainter {
           ).createShader(rect),
       );
 
-      // Glossy upper bevel highlight.
+      // Glossy upper bevel highlight + animated sweeping sheen.
       canvas.save();
       canvas.clipPath(path);
       canvas.drawOval(
@@ -227,6 +232,29 @@ class _BadgeShapePainter extends CustomPainter {
         ),
         Paint()..color = Colors.white.withValues(alpha: 0.22),
       );
+      if (showShine) {
+        final sweepX = (-0.5 + (shinePhase % 1.0) * 2.0) * size.width;
+        canvas.save();
+        canvas.translate(sweepX, size.height * 0.5);
+        canvas.rotate(0.45);
+        final bandRect = Rect.fromCenter(
+          center: Offset.zero,
+          width: size.width * 0.36,
+          height: size.height * 1.8,
+        );
+        canvas.drawRect(
+          bandRect,
+          Paint()
+            ..shader = LinearGradient(
+              colors: [
+                Colors.white.withValues(alpha: 0.0),
+                Colors.white.withValues(alpha: 0.52),
+                Colors.white.withValues(alpha: 0.0),
+              ],
+            ).createShader(bandRect),
+        );
+        canvas.restore();
+      }
       canvas.restore();
 
       // Crisp inner rim.
@@ -253,15 +281,19 @@ class _BadgeShapePainter extends CustomPainter {
       );
 
       if (showShine) {
-        final sparklePaint = Paint()..color = Colors.white.withValues(alpha: 0.9);
-        canvas.drawCircle(
+        final twinkle = 0.65 + 0.35 * math.sin(shinePhase * math.pi * 4).abs();
+        final sparklePaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.92 * twinkle);
+        _drawFourPointSparkle(
+          canvas,
           Offset(size.width * 0.16, size.height * 0.18),
-          size.width * 0.028,
+          size.width * (0.055 + 0.02 * twinkle),
           sparklePaint,
         );
-        canvas.drawCircle(
+        _drawFourPointSparkle(
+          canvas,
           Offset(size.width * 0.84, size.height * 0.22),
-          size.width * 0.02,
+          size.width * (0.042 + 0.015 * (1.0 - twinkle)),
           sparklePaint,
         );
       }
@@ -280,10 +312,27 @@ class _BadgeShapePainter extends CustomPainter {
     }
   }
 
+  void _drawFourPointSparkle(
+    Canvas canvas,
+    Offset c,
+    double r,
+    Paint paint,
+  ) {
+    final star = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+      ..close();
+    canvas.drawPath(star, paint);
+  }
+
   @override
   bool shouldRepaint(covariant _BadgeShapePainter old) =>
       old.badgeId != badgeId ||
       old.color != color ||
       old.unlocked != unlocked ||
-      old.showShine != showShine;
+      old.showShine != showShine ||
+      old.shinePhase != shinePhase;
 }

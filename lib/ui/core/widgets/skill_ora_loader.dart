@@ -13,12 +13,12 @@ class SkillOraLoader extends StatefulWidget {
   const SkillOraLoader({
     super.key,
     this.size = 24,
-    this.color = SkillOraColors.primary,
+    this.color,
     this.ringColor,
   });
 
   final double size;
-  final Color color;
+  final Color? color;
   final Color? ringColor;
 
   @override
@@ -51,9 +51,10 @@ class _SkillOraLoaderState extends State<SkillOraLoader>
   @override
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
+    final activeColor = widget.color ?? SkillOraColors.primary;
     final resolvedRingColor = widget.ringColor ??
-        (widget.color.computeLuminance() > 0.7
-            ? widget.color.withValues(alpha: 0.45)
+        (activeColor.computeLuminance() > 0.7
+            ? activeColor.withValues(alpha: 0.45)
             : SkillOraColors.textPrimary);
 
     return Semantics(
@@ -66,7 +67,7 @@ class _SkillOraLoaderState extends State<SkillOraLoader>
             builder: (context, _) => CustomPaint(
               painter: _VideoMatchedLoaderPainter(
                 phase: reduce ? 0.36 : _ctrl.value,
-                color: widget.color,
+                color: activeColor,
                 ringColor: resolvedRingColor,
               ),
             ),

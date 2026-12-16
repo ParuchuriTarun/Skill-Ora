@@ -10,14 +10,16 @@ class ProgressRing extends StatelessWidget {
   const ProgressRing({
     super.key,
     required this.progress,
-    this.color = SkillOraColors.primary,
+    this.color,
+    this.trackColor,
     this.size = 88,
     this.strokeWidth = 8,
     this.child,
   });
 
   final double progress;
-  final Color color;
+  final Color? color;
+  final Color? trackColor;
   final double size;
   final double strokeWidth;
   final Widget? child;
@@ -25,6 +27,8 @@ class ProgressRing extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final target = progress.clamp(0.0, 1.0);
+    final activeColor = color ?? SkillOraColors.primary;
+    final bgTrack = trackColor ?? SkillOraColors.surfaceAlt;
     return RepaintBoundary(
       child: SizedBox(
         width: size,
@@ -41,8 +45,8 @@ class ProgressRing extends StatelessWidget {
                   size: Size.square(size),
                   painter: _RingPainter(
                     progress: animatedValue,
-                    color: color,
-                    trackColor: SkillOraColors.surfaceAlt,
+                    color: activeColor,
+                    trackColor: bgTrack,
                     strokeWidth: strokeWidth,
                   ),
                 ),
@@ -105,17 +109,18 @@ class LinearProgressBar extends StatelessWidget {
   const LinearProgressBar({
     super.key,
     required this.value,
-    this.color = SkillOraColors.primary,
+    this.color,
     this.height = 8,
   });
 
   final double value;
-  final Color color;
+  final Color? color;
   final double height;
 
   @override
   Widget build(BuildContext context) {
     final target = value.clamp(0.0, 1.0);
+    final fillColor = color ?? SkillOraColors.primary;
     return Container(
       height: height,
       width: double.infinity,
@@ -135,7 +140,7 @@ class LinearProgressBar extends StatelessWidget {
               child: Container(
                 height: height,
                 decoration: BoxDecoration(
-                  color: color,
+                  color: fillColor,
                   borderRadius: BorderRadius.circular(height),
                 ),
               ),
@@ -442,7 +447,9 @@ class FloatingBottomPanel extends StatelessWidget {
 
     final capsuleDecoration = clayBoxDecoration(radius: 32).copyWith(
       border: Border.all(
-        color: const Color(0xFFB7D0EE),
+        color: SkillOraColors.isDark
+            ? const Color(0xFF2B4166)
+            : const Color(0xFFB7D0EE),
         width: 1.6,
       ),
     );
@@ -570,7 +577,9 @@ class FloatingBottomPanel extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(0xFFB7D0EE),
+                                color: SkillOraColors.isDark
+                                    ? const Color(0xFF2B4166)
+                                    : const Color(0xFFB7D0EE),
                                 width: 1.6,
                               ),
                             ),

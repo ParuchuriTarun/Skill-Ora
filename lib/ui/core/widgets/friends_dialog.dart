@@ -262,7 +262,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
               },
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.qr_code_2_rounded,
                     color: SkillOraColors.primary,
                     size: 22,
@@ -272,7 +272,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Your Friend Code',
                           style: TextStyle(
                             fontSize: 11.5,
@@ -282,7 +282,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                         ),
                         Text(
                           code,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 0.8,
@@ -346,9 +346,9 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
     if (!widget.tursoService.isConfigured) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-        children: const [
+        children: [
           ClayCard(
-            padding: EdgeInsets.all(20),
+            padding: const EdgeInsets.all(20),
             child: Column(
               children: [
                 Icon(
@@ -356,13 +356,13 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                   size: 38,
                   color: SkillOraColors.primary,
                 ),
-                SizedBox(height: 10),
-                Text(
+                const SizedBox(height: 10),
+                const Text(
                   'Connect Turso Cloud DB',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
-                SizedBox(height: 6),
+                const SizedBox(height: 6),
                 Text(
                   'Add TURSO_DATABASE_URL and TURSO_AUTH_TOKEN to sync profiles and connect with friends.',
                   textAlign: TextAlign.center,
@@ -391,7 +391,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
           ClayCard(
             onTap: () => setState(() => _tab = 1),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-            child: const Column(
+            child: Column(
               children: [
                 Icon(
                   Icons.group_add_rounded,
@@ -424,7 +424,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
         if (_overview.incomingRequests.isNotEmpty) ...[
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
               'FRIEND REQUESTS',
@@ -460,7 +460,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                           ),
                           Text(
                             req.friendCode,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               color: SkillOraColors.textSecondary,
                             ),
@@ -471,7 +471,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                     IconButton(
                       tooltip: 'Decline',
                       onPressed: () => _respond(req, false),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
                         color: SkillOraColors.textTertiary,
                       ),
@@ -513,7 +513,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                           '${friend.streakDays}d streak · ${friend.goalCloseness}% goals · ${NumberFormat.compact().format(friend.todaySteps)} steps',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: SkillOraColors.textSecondary,
@@ -526,7 +526,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Remove friend',
                     onPressed: () => _removeFriend(friend),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.person_remove_outlined,
                       size: 20,
                       color: SkillOraColors.textTertiary,
@@ -538,7 +538,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
           ),
         if (_overview.outgoingRequests.isNotEmpty) ...[
           const SizedBox(height: 6),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 4, bottom: 8),
             child: Text(
               'SENT REQUESTS',
@@ -597,7 +597,7 @@ class _FriendsPopupContentState extends State<_FriendsPopupContent> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 'Enter your friend’s Friend Code (e.g. ORA-4K9P) or their phone number.',
                 style: TextStyle(
                   fontSize: 13,

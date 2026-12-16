@@ -131,13 +131,13 @@ class LearnScreenState extends State<LearnScreen> {
                     radius: 18,
                     child: Row(
                       children: [
-                        const Icon(Icons.error_outline,
+                        Icon(Icons.error_outline,
                             color: SkillOraColors.primary, size: 18),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             vm.errorMessage!,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: SkillOraColors.textPrimary,
                               fontSize: 13,
                             ),
@@ -398,7 +398,7 @@ class LearnScreenState extends State<LearnScreen> {
                   ),
                 ],
               ),
-              const Text(
+              Text(
                 'Choose a PDF, EPUB, or text file from your device.',
                 style: TextStyle(
                     color: SkillOraColors.textSecondary, fontSize: 13),
@@ -594,7 +594,7 @@ class _CoursesTab extends StatelessWidget {
                   folderTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
@@ -719,7 +719,7 @@ class _GoalCoursesFolderBox extends StatelessWidget {
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         )
-                      : const Icon(
+                      : Icon(
                           Icons.folder_open_rounded,
                           color: SkillOraColors.primary,
                         ),
@@ -730,7 +730,7 @@ class _GoalCoursesFolderBox extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16.5,
                       fontWeight: FontWeight.w800,
                       color: SkillOraColors.textPrimary,
@@ -750,7 +750,7 @@ class _GoalCoursesFolderBox extends StatelessWidget {
                     strokeWidth: 4.2,
                     child: Text(
                       '$pct%',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w900,
                         color: SkillOraColors.primary,
@@ -760,7 +760,7 @@ class _GoalCoursesFolderBox extends StatelessWidget {
                   ),
                 ] else ...[
                   const SizedBox(width: 8),
-                  const Icon(
+                  Icon(
                     Icons.chevron_right_rounded,
                     color: SkillOraColors.textSecondary,
                   ),
@@ -814,117 +814,146 @@ class _CourseCard extends StatelessWidget {
           );
         },
         child: Container(
+          height: 192,
+          width: double.infinity,
           decoration: clayBoxDecoration(radius: 26),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Stack(
+            fit: StackFit.expand,
             children: [
               if (thumbUrl.isNotEmpty)
-                SizedBox(
-                  height: 136,
-                  width: double.infinity,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      SmoothNetworkImage(
-                        url: thumbUrl,
-                        fit: BoxFit.cover,
-                        fallbackIconSize: 42,
-                      ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              SkillOraColors.primary.withValues(alpha: 0.14),
-                              SkillOraColors.textPrimary.withValues(alpha: 0.72),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                SmoothNetworkImage(
+                  url: thumbUrl,
+                  fit: BoxFit.cover,
+                  fallbackIconSize: 42,
                 )
               else
                 Container(
-                  height: 84,
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
+                        Color(0xFF38BDF8),
                         SkillOraColors.primary,
                         SkillOraColors.secondary,
                       ],
                     ),
                   ),
                   alignment: Alignment.center,
-                  child: const Icon(
+                  child: Icon(
                     Icons.ondemand_video_rounded,
-                    color: Colors.white,
-                    size: 32,
+                    color: Colors.white.withValues(alpha: 0.28),
+                    size: 64,
                   ),
                 ),
+              // Rich gradient over thumbnail for crisp text & circular progress contrast
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.42, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.14),
+                      const Color(0xFF0A2442).withValues(alpha: 0.54),
+                      const Color(0xFF071B33).withValues(alpha: 0.90),
+                    ],
+                  ),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusPill(label: course.category, filled: true),
-                    const SizedBox(height: 8),
-                    Text(
-                      course.title,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      decoration: BoxDecoration(
+                        color: SkillOraColors.primary.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(SkillOraRadii.pill),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        course.category,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 10),
+                    const Spacer(),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          '${course.completedCount}/${course.videos.length} lessons',
-                          style: const TextStyle(
-                            color: SkillOraColors.textSecondary,
-                            fontSize: 13,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                course.title,
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.3,
+                                  color: Colors.white,
+                                  height: 1.18,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                avgRating > 0
+                                    ? '${course.completedCount}/${course.videos.length} lessons  •  ${avgRating.toStringAsFixed(1)}/5'
+                                    : '${course.completedCount}/${course.videos.length} lessons',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.86),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        if (avgRating > 0) ...[
-                          const Text('  •  ',
-                              style:
-                                  TextStyle(color: SkillOraColors.textTertiary)),
-                          Text(
-                            '${avgRating.toStringAsFixed(1)}/5 clarity',
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              color: SkillOraColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.black.withValues(alpha: 0.28),
                           ),
-                        ],
-                        const Spacer(),
-                        Text(
-                          '$pct%',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            color: SkillOraColors.primary,
-                            fontFeatures: [FontFeature.tabularFigures()],
+                          child: ProgressRing(
+                            progress: course.progress,
+                            size: 50,
+                            strokeWidth: 4.5,
+                            color: const Color(0xFF60B4FF),
+                            trackColor: Colors.white.withValues(alpha: 0.28),
+                            child: Text(
+                              '$pct%',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
                           ),
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 8),
-                    LinearProgressBar(
-                      value: course.progress,
-                      color: SkillOraColors.primary,
-                      height: 7,
                     ),
                   ],
                 ),
@@ -1021,7 +1050,7 @@ class _TextbookCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(SkillOraRadii.sm),
                   border: Border.all(color: SkillOraColors.border),
                 ),
-                child: const Icon(Icons.menu_book_rounded,
+                child: Icon(Icons.menu_book_rounded,
                     color: SkillOraColors.primary, size: 22),
               ),
               const SizedBox(width: 14),
@@ -1043,7 +1072,7 @@ class _TextbookCard extends StatelessWidget {
                       '${book.subject}  •  Page ${book.currentPage} of ${book.totalPages}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: SkillOraColors.textSecondary,
                         fontSize: 12.5,
                         fontFeatures: [FontFeature.tabularFigures()],
@@ -1059,7 +1088,7 @@ class _TextbookCard extends StatelessWidget {
                 strokeWidth: 4.5,
                 child: Text(
                   '$pct%',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w900,
                     color: SkillOraColors.primary,

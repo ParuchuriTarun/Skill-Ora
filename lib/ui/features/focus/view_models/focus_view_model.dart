@@ -165,9 +165,6 @@ class FocusViewModel extends ChangeNotifier {
   Future<void> toggleTask(StudyTask task) async {
     final completedNow = !task.isDone;
     await _repo.upsertTask(task.copyWith(isDone: completedNow));
-    if (completedNow) {
-      await _repo.markActivityToday();
-    }
     _tasks = await _repo.getTasks();
     notifyListeners();
   }

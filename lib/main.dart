@@ -53,7 +53,7 @@ void main() {
   );
 }
 
-class SkillOraApp extends StatelessWidget {
+class SkillOraApp extends StatefulWidget {
   const SkillOraApp({
     super.key,
     required this.repository,
@@ -66,15 +66,43 @@ class SkillOraApp extends StatelessWidget {
   final TursoService? tursoService;
 
   @override
+  State<SkillOraApp> createState() => _SkillOraAppState();
+}
+
+class _SkillOraAppState extends State<SkillOraApp> {
+  bool _darkMode = false;
+
+  void _applyDarkMode(bool next) {
+    SkillOraColors.isDark = next;
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: next ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor:
+            next ? const Color(0xFF0B1322) : Colors.white,
+        systemNavigationBarIconBrightness:
+            next ? Brightness.light : Brightness.dark,
+      ),
+    );
+    if (_darkMode != next && mounted) {
+      setState(() => _darkMode = next);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    SkillOraColors.isDark = _darkMode;
     return MaterialApp(
       title: 'Skill Ora',
       debugShowCheckedModeBanner: false,
       theme: SkillOraTheme.lightTheme(),
+      darkTheme: SkillOraTheme.darkTheme(),
+      themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
       home: SkillOraRoot(
-        repository: repository,
-        updateService: updateService,
-        tursoService: tursoService,
+        repository: widget.repository,
+        updateService: widget.updateService,
+        tursoService: widget.tursoService,
+        onDarkModeChanged: _applyDarkMode,
       ),
     );
   }
@@ -86,11 +114,13 @@ class SkillOraRoot extends StatefulWidget {
     required this.repository,
     required this.updateService,
     this.tursoService,
+    this.onDarkModeChanged,
   });
 
   final SkillOraRepository repository;
   final UpdateService updateService;
   final TursoService? tursoService;
+  final ValueChanged<bool>? onDarkModeChanged;
 
   @override
   State<SkillOraRoot> createState() => _SkillOraRootState();
@@ -109,6 +139,7 @@ class _SkillOraRootState extends State<SkillOraRoot> {
 
   Future<void> _loadProfile() async {
     final p = await widget.repository.loadUserProfile();
+    widget.onDarkModeChanged?.call(p.darkMode);
     if (mounted) setState(() => _profile = p);
   }
 
@@ -118,6 +149,7 @@ class _SkillOraRootState extends State<SkillOraRoot> {
     if (profile == null) {
       return const SkillOraLoadingScreen();
     }
+    SkillOraColors.isDark = profile.darkMode;
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 420),
@@ -164,6 +196,7 @@ class _SkillOraRootState extends State<SkillOraRoot> {
                       profile: profile,
                       onProfileUpdated: (updated) async {
                         await widget.repository.saveUserProfile(updated);
+                        widget.onDarkModeChanged?.call(updated.darkMode);
                         if (mounted) setState(() => _profile = updated);
                       },
                     ),
@@ -445,6 +478,8 @@ class _SkillOraShellState extends State<SkillOraShell>
             child: LifeScreen(
               key: _lifeKey,
               viewModel: _lifeVm,
+              userProfile: widget.profile,
+              shieldVm: _shieldVm,
               subTabListenable: _profileLifeSubTab,
               onTabChanged: (t) => _profileLifeSubTab.value = t,
             ),
@@ -459,75 +494,89 @@ class _SkillOraShellState extends State<SkillOraShell>
             physics: const NeverScrollableScrollPhysics(),
             children: pages,
           ),
-          bottomNavigationBar: ValueListenableBuilder<int>(
-            valueListenable: _profileLifeSubTab,
-            builder: (context, lifeSubTab, _) => FloatingBottomPanel(
-              currentIndex: _currentIndex,
-              onTap: (idx) => _navigateTo(idx),
-              sideAction: _currentIndex == 0
-                  ? ClayIconButton(
-                      key: const ValueKey('side-profile'),
-                      icon: Icons.person_rounded,
-                      primary: true,
-                      size: 56,
-                      iconSize: 26,
-                      tooltip: 'Open Profile',
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => ProfileScreen(
-                              profile: widget.profile,
-                              vm: _lifeVm,
-                              coursesCount: _learnVm.courses.length,
-                              textbooksCount: _learnVm.textbooks.length,
-                              tursoService: _turso,
-                              onProfileUpdated: widget.onProfileUpdated,
+          bottomNavigationBar: ListenableBuilder(
+            listenable: _lifeVm,
+            builder: (context, _) => ValueListenableBuilder<int>(
+              valueListenable: _profileLifeSubTab,
+              builder: (context, lifeSubTab, _) => FloatingBottomPanel(
+                currentIndex: _currentIndex,
+                onTap: (idx) => _navigateTo(idx),
+                sideAction: _currentIndex == 0
+                    ? ClayIconButton(
+                        key: const ValueKey('side-profile'),
+                        icon: Icons.person_rounded,
+                        primary: true,
+                        size: 56,
+                        iconSize: 26,
+                        tooltip: 'Open Profile',
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ProfileScreen(
+                                profile: widget.profile,
+                                vm: _lifeVm,
+                                coursesCount: _learnVm.courses.length,
+                                textbooksCount: _learnVm.textbooks.length,
+                                tursoService: _turso,
+                                onProfileUpdated: widget.onProfileUpdated,
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    )
-                  : (_currentIndex == 1
-                      ? ValueListenableBuilder<int>(
-                          key: const ValueKey('side-learn-add'),
-                          valueListenable: _learnSubTab,
-                          builder: (context, subTab, _) {
-                            return ClayIconButton(
-                              icon: Icons.add_rounded,
-                              primary: true,
-                              size: 56,
-                              iconSize: 28,
-                              tooltip: subTab == 0
-                                  ? 'Add Textbook'
-                                  : 'Add Course or Playlist',
-                              onTap: () => _learnKey.currentState
-                                  ?.openAddForActiveTab(context),
-                            );
-                          },
-                        )
-                      : (_currentIndex == 2
-                          ? ClayIconButton(
-                              key: const ValueKey('side-all-apps'),
-                              icon: Icons.apps_rounded,
-                              primary: true,
-                              size: 56,
-                              iconSize: 26,
-                              tooltip: 'All Apps',
-                              onTap: () => showAllAppsPopup(context, _shieldVm),
-                            )
-                          : (_currentIndex == 3 && lifeSubTab == 1
-                              ? ClayIconButton(
-                                  key: const ValueKey('side-alarm-add'),
-                                  icon: Icons.add_rounded,
-                                  primary: true,
-                                  size: 56,
-                                  iconSize: 28,
-                                  tooltip: 'Set New Alarm',
-                                  onTap: () => _lifeKey.currentState
-                                      ?.openAddAlarm(context),
-                                )
-                              : null))),
-              items: const [
+                          );
+                        },
+                      )
+                    : (_currentIndex == 1
+                        ? ValueListenableBuilder<int>(
+                            key: const ValueKey('side-learn-add'),
+                            valueListenable: _learnSubTab,
+                            builder: (context, subTab, _) {
+                              return ClayIconButton(
+                                icon: Icons.add_rounded,
+                                primary: true,
+                                size: 56,
+                                iconSize: 28,
+                                tooltip: subTab == 0
+                                    ? 'Add Textbook'
+                                    : 'Add Course or Playlist',
+                                onTap: () => _learnKey.currentState
+                                    ?.openAddForActiveTab(context),
+                              );
+                            },
+                          )
+                        : (_currentIndex == 2
+                            ? ClayIconButton(
+                                key: const ValueKey('side-all-apps'),
+                                icon: Icons.apps_rounded,
+                                primary: true,
+                                size: 56,
+                                iconSize: 26,
+                                tooltip: 'All Apps',
+                                onTap: () => showAllAppsPopup(context, _shieldVm),
+                              )
+                            : (_currentIndex == 3
+                                ? (lifeSubTab == 1
+                                    ? ClayIconButton(
+                                        key: const ValueKey('side-alarm-add'),
+                                        icon: Icons.add_rounded,
+                                        primary: true,
+                                        size: 56,
+                                        iconSize: 28,
+                                        tooltip: 'Set New Alarm',
+                                        onTap: () => _lifeKey.currentState
+                                            ?.openAddAlarm(context),
+                                      )
+                                    : ClayIconButton(
+                                        key: const ValueKey(
+                                            'side-activity-tracker'),
+                                        icon: Icons.insights_rounded,
+                                        primary: true,
+                                        size: 56,
+                                        iconSize: 26,
+                                        tooltip: 'Activity & Saved Hours',
+                                        onTap: () => _lifeKey.currentState
+                                            ?.openActivityTracker(context),
+                                      ))
+                                : null))),
+                items: const [
               FloatingNavItem(
                 icon: Icons.grid_view_outlined,
                 selectedIcon: Icons.grid_view_rounded,
@@ -551,6 +600,7 @@ class _SkillOraShellState extends State<SkillOraShell>
               ],
             ),
           ),
+        ),
         );
       },
     );

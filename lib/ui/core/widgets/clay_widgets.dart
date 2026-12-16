@@ -12,6 +12,7 @@ BoxDecoration clayBoxDecoration({
   bool active = false,
   bool isCircle = false,
 }) {
+  final dark = SkillOraColors.isDark;
   final base = color ?? (active ? SkillOraColors.primary : SkillOraColors.claySurface);
   final shape = isCircle ? BoxShape.circle : BoxShape.rectangle;
 
@@ -23,26 +24,27 @@ BoxDecoration clayBoxDecoration({
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Color.lerp(base, Colors.white, 0.14)!,
+          Color.lerp(base, Colors.white, dark ? 0.10 : 0.14)!,
           base,
           Color.lerp(base, SkillOraColors.secondary, 0.20)!,
         ],
       ),
       border: Border.all(
-        color: Colors.white.withValues(alpha: 0.45),
+        color: Colors.white.withValues(alpha: dark ? 0.22 : 0.45),
         width: 1.5,
       ),
       boxShadow: [
         BoxShadow(
-          color: base.withValues(alpha: 0.34),
+          color: base.withValues(alpha: dark ? 0.42 : 0.34),
           offset: const Offset(0, 8),
           blurRadius: 18,
         ),
-        BoxShadow(
-          color: Colors.white.withValues(alpha: 0.75),
-          offset: const Offset(-3, -3),
-          blurRadius: 8,
-        ),
+        if (!dark)
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.75),
+            offset: const Offset(-3, -3),
+            blurRadius: 8,
+          ),
       ],
     );
   }
@@ -54,22 +56,26 @@ BoxDecoration clayBoxDecoration({
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Colors.white,
+        dark ? Color.lerp(base, Colors.white, 0.06)! : Colors.white,
         base,
       ],
     ),
     border: Border.all(
-      color: Colors.white.withValues(alpha: 0.92),
+      color: dark
+          ? const Color(0xFF2B4166).withValues(alpha: 0.85)
+          : Colors.white.withValues(alpha: 0.92),
       width: 1.8,
     ),
     boxShadow: [
       BoxShadow(
-        color: SkillOraColors.clayShadow.withValues(alpha: 0.28),
+        color: SkillOraColors.clayShadow.withValues(alpha: dark ? 0.55 : 0.28),
         offset: const Offset(6, 9),
         blurRadius: 20,
       ),
       BoxShadow(
-        color: Colors.white.withValues(alpha: 0.92),
+        color: dark
+            ? const Color(0xFF2B4166).withValues(alpha: 0.25)
+            : Colors.white.withValues(alpha: 0.92),
         offset: const Offset(-5, -5),
         blurRadius: 12,
       ),
@@ -79,21 +85,26 @@ BoxDecoration clayBoxDecoration({
 
 /// Recessed matte clay track used as the bed for segmented navbars.
 BoxDecoration clayRecessedDecoration({double radius = 24}) {
+  final dark = SkillOraColors.isDark;
   return BoxDecoration(
     color: SkillOraColors.clayTrack,
     borderRadius: BorderRadius.circular(radius),
     border: Border.all(
-      color: Colors.white.withValues(alpha: 0.75),
+      color: dark
+          ? const Color(0xFF293E61).withValues(alpha: 0.85)
+          : Colors.white.withValues(alpha: 0.75),
       width: 1.5,
     ),
     boxShadow: [
       BoxShadow(
-        color: Colors.white.withValues(alpha: 0.8),
+        color: dark
+            ? const Color(0xFF263A5B).withValues(alpha: 0.25)
+            : Colors.white.withValues(alpha: 0.8),
         offset: const Offset(2, 3),
         blurRadius: 6,
       ),
       BoxShadow(
-        color: SkillOraColors.clayShadow.withValues(alpha: 0.18),
+        color: SkillOraColors.clayShadow.withValues(alpha: dark ? 0.48 : 0.18),
         offset: const Offset(-2, -2),
         blurRadius: 6,
       ),
@@ -136,7 +147,9 @@ Future<T?> showClayPopupDialog<T>({
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(28),
                   side: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.92),
+                    color: SkillOraColors.isDark
+                        ? SkillOraColors.border
+                        : Colors.white.withValues(alpha: 0.92),
                     width: 1.6,
                   ),
                 ),
@@ -311,29 +324,31 @@ class ClayPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = SkillOraColors.isDark;
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Colors.white,
-            Color(0xFFF3F8FF),
-          ],
+          colors: dark
+              ? const [Color(0xFF1A2945), Color(0xFF111D32)]
+              : const [Colors.white, Color(0xFFF3F8FF)],
         ),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
         border: Border(
           bottom: BorderSide(
             color: scrolled
                 ? SkillOraColors.primaryMuted.withValues(alpha: 0.7)
-                : Colors.white.withValues(alpha: 0.95),
+                : (dark
+                    ? const Color(0xFF283E63)
+                    : Colors.white.withValues(alpha: 0.95)),
             width: 1.5,
           ),
         ),
         boxShadow: [
           BoxShadow(
             color: SkillOraColors.clayShadow
-                .withValues(alpha: scrolled ? 0.24 : 0.16),
+                .withValues(alpha: dark ? 0.50 : (scrolled ? 0.24 : 0.16)),
             offset: const Offset(0, 8),
             blurRadius: 20,
           ),
@@ -368,11 +383,11 @@ class ClayPageHeader extends StatelessWidget {
                           height: 38,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(13),
-                            gradient: const LinearGradient(
+                            gradient: LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                               colors: [
-                                Color(0xFF4CA3F6),
+                                const Color(0xFF4CA3F6),
                                 SkillOraColors.primary,
                               ],
                             ),
@@ -396,7 +411,7 @@ class ClayPageHeader extends StatelessWidget {
                           textAlign: TextAlign.left,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.9,

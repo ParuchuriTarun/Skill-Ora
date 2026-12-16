@@ -55,6 +55,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _handleProfileUpdated(UserProfile updated) async {
+    SkillOraColors.isDark = updated.darkMode;
     if (mounted) {
       setState(() => _profile = updated);
     }
@@ -365,7 +366,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            Text(
                               'PERSONAL DETAILS',
                               style: TextStyle(
                                 fontSize: 11,
@@ -432,7 +433,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            Text(
                               'GOALS & DAILY TARGETS',
                               style: TextStyle(
                                 fontSize: 11,
@@ -499,7 +500,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 const SizedBox(width: 8),
                                 Text(
                                   '${NumberFormat('#,###').format(widget.vm.stepGoal)} steps',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     color: SkillOraColors.primary,
                                     fontFeatures: [FontFeature.tabularFigures()],
@@ -595,7 +596,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                           : name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 24,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: -0.5,
@@ -609,7 +610,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                           : (country != null
                                               ? country.name
                                               : 'Skill Ora'),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
                                         color: SkillOraColors.textSecondary,
@@ -620,7 +621,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                       country != null
                                           ? '${country.flag}  ${country.name}'
                                           : 'Focused daily growth',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                         color: SkillOraColors.textTertiary,
@@ -631,7 +632,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                       onTap: openEditSheet,
                                       child: Text(
                                         '${goals.length} ${goals.length == 1 ? 'Goal' : 'Goals'} · ${widget.coursesCount} Courses · ${widget.textbooksCount} Books',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w800,
                                           color: SkillOraColors.primary,
@@ -652,7 +653,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                       label: country.flag,
                                       bg: const Color(0xFFE7F2FF),
                                     ),
-                                  const _ProfileMiniBadge(
+                                  _ProfileMiniBadge(
                                     icon: Icons.bolt_rounded,
                                     color: SkillOraColors.primary,
                                     bg: SkillOraColors.primarySoft,
@@ -701,7 +702,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Customize Splashy',
                                       style: TextStyle(
                                         fontSize: 15.5,
@@ -714,7 +715,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                       'Color: ${_currentProfile.splashyConfig.colorKey} · ${_currentProfile.splashyConfig.accessory}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
                                         color: SkillOraColors.textSecondary,
@@ -728,9 +729,74 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                   ],
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 color: SkillOraColors.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        // Appearance / Dark Theme Toggle
+                        ClayCard(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: clayBoxDecoration(
+                                  color: SkillOraColors.primarySoft,
+                                  radius: 14,
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  _currentProfile.darkMode
+                                      ? Icons.dark_mode_rounded
+                                      : Icons.light_mode_rounded,
+                                  color: SkillOraColors.primary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Dark Theme',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: SkillOraColors.textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      _currentProfile.darkMode
+                                          ? 'Midnight ocean palette'
+                                          : 'Light clay palette',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: SkillOraColors.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch(
+                                key: const ValueKey('profile_dark_mode_switch'),
+                                value: _currentProfile.darkMode,
+                                onChanged: (dark) async {
+                                  HapticFeedback.selectionClick();
+                                  SoundFx.toggle();
+                                  final next = _currentProfile.copyWith(
+                                    darkMode: dark,
+                                  );
+                                  SkillOraColors.isDark = dark;
+                                  setState(() => _currentProfile = next);
+                                  await widget.onProfileUpdated?.call(next);
+                                },
                               ),
                             ],
                           ),
@@ -748,18 +814,18 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 width: 40,
                                 height: 40,
                                 decoration: clayBoxDecoration(
-                                  color: const Color(0xFFE8F3FF),
+                                  color: SkillOraColors.primarySoft,
                                   radius: 14,
                                 ),
                                 alignment: Alignment.center,
-                                child: const Icon(
+                                child: Icon(
                                   Icons.auto_awesome_rounded,
                                   color: SkillOraColors.primary,
                                   size: 20,
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
                                   'Goal Order & Profile Details',
                                   style: TextStyle(
@@ -769,7 +835,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                   ),
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 color: SkillOraColors.textSecondary,
                               ),
@@ -797,11 +863,11 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 width: 40,
                                 height: 40,
                                 decoration: clayBoxDecoration(
-                                  color: const Color(0xFFE8F3FF),
+                                  color: SkillOraColors.primarySoft,
                                   radius: 14,
                                 ),
                                 alignment: Alignment.center,
-                                child: const Icon(
+                                child: Icon(
                                   Icons.group_rounded,
                                   color: SkillOraColors.primary,
                                   size: 20,
@@ -812,7 +878,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Friends',
                                       style: TextStyle(
                                         fontSize: 15,
@@ -823,7 +889,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                     if (_currentProfile.friendCode.isNotEmpty)
                                       Text(
                                         'Code: ${_currentProfile.friendCode}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w600,
                                           color: SkillOraColors.textSecondary,
@@ -834,7 +900,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                               ),
                               const StatusPill(label: 'Connect', filled: true),
                               const SizedBox(width: 4),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right_rounded,
                                 color: SkillOraColors.textSecondary,
                               ),
@@ -842,7 +908,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                           ),
                         ),
                         const SizedBox(height: 18),
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(left: 4, bottom: 10),
                           child: Text(
                             'Statistics',
@@ -900,7 +966,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                         const SizedBox(height: 20),
                         Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Padding(
                                 padding: EdgeInsets.only(left: 4),
                                 child: Text(
@@ -926,7 +992,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               onPressed: openEditSheet,
-                              child: const Text(
+                              child: Text(
                                 'EDIT GOALS',
                                 style: TextStyle(
                                   fontSize: 12.5,
@@ -944,7 +1010,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                           child: goals.isEmpty
                               ? InkWell(
                                   onTap: openEditSheet,
-                                  child: const Row(
+                                  child: Row(
                                     children: [
                                       Icon(
                                         Icons.flag_outlined,
@@ -1006,7 +1072,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                                   maxLines: 1,
                                                   overflow:
                                                       TextOverflow.ellipsis,
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontSize: 14.5,
                                                     fontWeight: FontWeight.w800,
                                                     color: SkillOraColors
@@ -1028,7 +1094,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                           const SizedBox(width: 10),
                                           Text(
                                             '${_currentProfile.progressForGoal(goals[i])}%',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w800,
                                               color: SkillOraColors.primary,
@@ -1044,7 +1110,7 @@ class ProfileTabContentState extends State<ProfileTabContent> {
                                 ),
                         ),
                         const SizedBox(height: 20),
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(left: 4, bottom: 10),
                           child: Text(
                             'Badges',
@@ -1189,7 +1255,7 @@ class _StatBentoCard extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
                     color: SkillOraColors.textPrimary,
@@ -1201,7 +1267,7 @@ class _StatBentoCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: SkillOraColors.textSecondary,

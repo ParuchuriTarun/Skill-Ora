@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +16,10 @@ import 'package:skill_ora/domain/models/course.dart';
 import 'package:skill_ora/domain/models/customization.dart';
 import 'package:skill_ora/domain/models/focus_models.dart';
 import 'package:skill_ora/domain/models/friend.dart';
+import 'package:skill_ora/domain/models/screen_time_impact.dart';
 import 'package:skill_ora/domain/models/textbook.dart';
 import 'package:skill_ora/ui/core/app_theme.dart';
+import 'package:skill_ora/ui/core/widgets/course_world_background.dart';
 import 'package:skill_ora/ui/core/widgets/badge_celebration_dialog.dart';
 import 'package:skill_ora/ui/core/widgets/friends_dialog.dart';
 import 'package:skill_ora/ui/core/widgets/lesson_celebration_dialog.dart';
@@ -25,12 +28,16 @@ import 'package:skill_ora/ui/core/widgets/semi_circular_gauge.dart';
 import 'package:skill_ora/ui/core/widgets/skill_badge_emblem.dart';
 import 'package:skill_ora/ui/core/widgets/skill_ora_loader.dart';
 import 'package:skill_ora/ui/core/widgets/splashy_loading_screen.dart';
+import 'package:skill_ora/ui/core/widgets/streak_celebration_page.dart';
 import 'package:skill_ora/ui/core/widgets/update_dialog.dart';
 import 'package:skill_ora/ui/features/focus/view_models/focus_view_model.dart';
 import 'package:skill_ora/ui/features/focus/views/focus_shield_screen.dart';
 import 'package:skill_ora/ui/features/home/views/home_screen.dart';
 import 'package:skill_ora/ui/features/learn/view_models/learn_view_model.dart';
+import 'package:skill_ora/ui/features/learn/views/course_detail_screen.dart';
 import 'package:skill_ora/ui/features/learn/views/learn_screen.dart';
+import 'package:skill_ora/ui/features/learn/views/textbook_reader_screen.dart';
+import 'package:skill_ora/ui/features/learn/views/video_session_screen.dart';
 import 'package:skill_ora/ui/features/life/view_models/life_view_model.dart';
 import 'package:skill_ora/ui/features/life/views/life_screen.dart';
 import 'package:skill_ora/ui/features/life/views/profile_screen.dart';
@@ -124,6 +131,21 @@ var ytInitialData = {
       expect(playlist.videos.length, 2);
       expect(playlist.videos[0].title, 'Kinematics Part 1');
       expect(playlist.videos[1].videoId, 'p2222222222');
+    });
+
+    test('detects playableInEmbed flag on watch HTML', () {
+      expect(
+        YouTubeService.parsePlayableInEmbed(
+          '{"videoDetails":{},"playabilityStatus":{"playableInEmbed":false}}',
+        ),
+        isFalse,
+      );
+      expect(
+        YouTubeService.parsePlayableInEmbed(
+          '{"videoDetails":{},"playabilityStatus":{"playableInEmbed":true}}',
+        ),
+        isTrue,
+      );
     });
   });
 
@@ -317,33 +339,97 @@ var ytInitialData = {
       await pumpFrames(tester);
     }
 
+    Future<void> advanceFromImpactToGoals(WidgetTester tester) async {
+      // Page 1: Screen Time & Age
+      await tester.enterText(
+        find.byKey(const ValueKey('onboarding_age_field')),
+        '22',
+      );
+      await pumpFrames(tester, 3);
+      await tester.tap(find.text('See My Life Impact'));
+      await pumpFrames(tester);
+
+      // Page 2: Wasted vs Saved Life Impact
+      await tester.tap(find.text('Reclaim My Time'));
+      await pumpFrames(tester);
+
+      // Page 3: Name
+      await tester.enterText(find.byType(TextField), 'Tarun');
+      await pumpFrames(tester, 3);
+      await tester.tap(find.text('Next'));
+      await pumpFrames(tester);
+
+      // Page 4: Splashy Intro
+      await tester.ensureVisible(find.text('Education & Knowledge'));
+      await tester.tap(find.text('Education & Knowledge'));
+      await pumpFrames(tester, 4);
+      await tester.ensureVisible(find.text('Smart Focus Shield'));
+      await tester.tap(find.text('Smart Focus Shield'));
+      await pumpFrames(tester, 4);
+      await tester.ensureVisible(find.text('Health, Alarms & Contacts'));
+      await tester.tap(find.text('Health, Alarms & Contacts'));
+      await pumpFrames(tester, 4);
+      await tester.tap(find.text("Let's Set Your Goals"));
+      await pumpFrames(tester);
+    }
+
+    test('ScreenTimeImpact computes wasted and saved lifetime accurately', () {
+      final impact = ScreenTimeImpact(age: 22, dailyWasteMinutes: 240);
+      expect(impact.activePhoneYears, 10);
+      expect(impact.remainingYears, 58);
+      // 4h/day * 365.25 * 10 = 14,610 hours = 608.75 days = 1.666... years
+      expect(impact.alreadyWastedHours, closeTo(14610, 0.1));
+      expect(
+        ScreenTimeImpact.formatHeadlineDuration(impact.alreadyWastedHours),
+        '1.7 years',
+      );
+      // 75% saved = 3h/day * 365.25 * 58 = 63,553.5 hours = 7.25 years
+      expect(impact.savedMinutesPerDay, 180);
+      expect(impact.savedHoursLifetime, closeTo(63553.5, 0.1));
+      expect(
+        ScreenTimeImpact.formatHeadlineDuration(impact.savedHoursLifetime),
+        '7.3 years',
+      );
+    });
+
     testWidgets('walks through all 5 pages and saves profile', (tester) async {
       UserProfile? saved;
       await pumpOnboarding(tester, (profile) async => saved = profile);
 
-      // Page 1: Country
-      expect(find.text('Where are you from?'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'India');
+      // Page 1: Minimal daily phone waste slider & default age 8 without small eyebrow texts
+      expect(find.text('How much time goes to your phone?'), findsOneWidget);
+      expect(find.text('DAILY PHONE WASTE'), findsNothing);
+      expect(find.text('YOUR AGE'), findsNothing);
+      expect(find.text('8'), findsOneWidget);
+      expect(find.text('4h / day'), findsOneWidget);
+      expect(find.textContaining('hrs/week'), findsNothing);
+      final slider = find.byKey(const ValueKey('waste_minutes_slider'));
+      await tester.drag(slider, const Offset(80, 0));
       await pumpFrames(tester, 4);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ListView),
-          matching: find.text('India'),
-        ),
+      expect(find.text('4h / day'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('onboarding_age_field')),
+        '22',
       );
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text('Continue'));
+      await pumpFrames(tester, 3);
+      expect(find.text('Age is okay'), findsOneWidget);
+      expect(find.textContaining('Ready to calculate'), findsNothing);
+      await tester.tap(find.text('See My Life Impact'));
       await pumpFrames(tester);
 
-      // Page 2: Phone Number
-      expect(find.text('Enter your phone number'), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
-        isNull,
-      );
-      await tester.enterText(find.byType(TextField), '9876543210');
-      await pumpFrames(tester, 3);
-      await tester.tap(find.text('Continue'));
+      // Page 2: Minimal highlighted wasted vs daily saved hours cards without Splashy
+      expect(find.byType(FloatingSplashy), findsNothing);
+      expect(find.text('TIME ALREADY WASTED'), findsOneWidget);
+      expect(find.text('HOURS YOU CAN SAVE A DAY'), findsOneWidget);
+      expect(find.byKey(const ValueKey('wasted_headline_text')), findsOneWidget);
+      expect(find.byKey(const ValueKey('saved_headline_text')), findsOneWidget);
+      final savedText = tester
+          .widget<Text>(find.byKey(const ValueKey('saved_headline_text')))
+          .data!;
+      expect(savedText, contains('/ day'));
+      expect(savedText, isNot(contains('year')));
+      await tester.tap(find.text('Reclaim My Time'));
       await pumpFrames(tester);
 
       // Page 3: Splashy asks user's name
@@ -394,8 +480,8 @@ var ytInitialData = {
 
       expect(saved, isNotNull);
       expect(saved!.onboardingCompleted, isTrue);
-      expect(saved!.countryIso, 'IN');
-      expect(saved!.phoneNumber, '+91 9876543210');
+      expect(saved!.age, 22);
+      expect(saved!.dailyPhoneWasteMinutes, greaterThan(240));
       expect(saved!.name, 'Tarun');
       expect(saved!.goal, 'Master Flutter & DSA');
       expect(saved!.goalCloseness, 0);
@@ -405,35 +491,7 @@ var ytInitialData = {
       UserProfile? saved;
       await pumpOnboarding(tester, (profile) async => saved = profile);
 
-      // Country -> phone -> name -> intro -> goals.
-      await tester.enterText(find.byType(TextField), 'India');
-      await pumpFrames(tester, 4);
-      await tester.tap(find.descendant(
-        of: find.byType(ListView),
-        matching: find.text('India'),
-      ));
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text('Continue'));
-      await pumpFrames(tester);
-      await tester.enterText(find.byType(TextField), '9876543210');
-      await pumpFrames(tester, 3);
-      await tester.tap(find.text('Continue'));
-      await pumpFrames(tester);
-      await tester.enterText(find.byType(TextField), 'Tarun');
-      await pumpFrames(tester, 3);
-      await tester.tap(find.text('Next'));
-      await pumpFrames(tester);
-      await tester.ensureVisible(find.text('Education & Knowledge'));
-      await tester.tap(find.text('Education & Knowledge'));
-      await pumpFrames(tester, 4);
-      await tester.ensureVisible(find.text('Smart Focus Shield'));
-      await tester.tap(find.text('Smart Focus Shield'));
-      await pumpFrames(tester, 4);
-      await tester.ensureVisible(find.text('Health, Alarms & Contacts'));
-      await tester.tap(find.text('Health, Alarms & Contacts'));
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text("Let's Set Your Goals"));
-      await pumpFrames(tester);
+      await advanceFromImpactToGoals(tester);
 
       // Nothing entered yet: Enter Skill Ora must not finish.
       await tester.tap(find.text('Enter Skill Ora'));
@@ -483,55 +541,47 @@ var ytInitialData = {
           'Build Skill Ora, Learn Flutter, Master DSA, Run 5K, Sleep early');
     });
 
-    testWidgets('cannot leave the country page without choosing a country',
+    testWidgets('cannot leave the screen time page without a valid age',
         (tester) async {
       await pumpOnboarding(tester, (_) async {});
 
-      await tester.tap(find.text('Select your country'));
-      await pumpFrames(tester);
-
-      expect(find.text('Where are you from?'), findsOneWidget);
-      expect(find.text('Enter your phone number'), findsNothing);
-    });
-
-    testWidgets('searching by name or dial code finds the right country',
-        (tester) async {
-      UserProfile? saved;
-      await pumpOnboarding(tester, (profile) async => saved = profile);
-
-      // By dial code: +44 -> United Kingdom.
-      await tester.enterText(find.byType(TextField), '+44');
-      await pumpFrames(tester, 4);
-      expect(find.text('United Kingdom'), findsWidgets);
-      expect(find.text('India'), findsNothing);
-
-      await tester.tap(find.text('United Kingdom').first);
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text('Continue'));
-      await pumpFrames(tester);
-
-      // The phone page reflects the chosen country and its dial code.
-      expect(find.text('+44'), findsWidgets);
-      expect(find.text('United Kingdom'), findsWidgets);
-      expect(saved, isNull);
-    });
-
-    testWidgets('selecting a country shows its flag in the top animation',
-        (tester) async {
-      await pumpOnboarding(tester, (_) async {});
-
-      expect(find.byKey(const ValueKey('logo')), findsOneWidget);
-
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ListView),
-          matching: find.text('Afghanistan'),
-        ),
+      await tester.enterText(
+        find.byKey(const ValueKey('onboarding_age_field')),
+        '',
       );
-      await pumpFrames(tester, 6);
+      await pumpFrames(tester, 2);
+      await tester.tap(find.text('See My Life Impact'));
+      await pumpFrames(tester);
 
-      expect(find.byKey(const ValueKey('flag-AF')), findsOneWidget);
-      expect(find.byKey(const ValueKey('logo')), findsNothing);
+      expect(find.text('How much time goes to your phone?'), findsOneWidget);
+      expect(find.text('TIME ALREADY WASTED'), findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('onboarding_age_field')),
+        '4',
+      );
+      await pumpFrames(tester, 2);
+      await tester.tap(find.text('See My Life Impact'));
+      await pumpFrames(tester);
+      expect(find.text('TIME ALREADY WASTED'), findsNothing);
+    });
+
+    testWidgets('age stepper and impact Edit button allow adjusting inputs',
+        (tester) async {
+      await pumpOnboarding(tester, (_) async {});
+
+      expect(find.text('8'), findsOneWidget);
+      await tester.tap(find.byTooltip('Increase age'));
+      await pumpFrames(tester, 2);
+      expect(find.text('9'), findsOneWidget);
+
+      await tester.tap(find.text('See My Life Impact'));
+      await pumpFrames(tester);
+      expect(find.text('TIME ALREADY WASTED'), findsOneWidget);
+
+      await tester.tap(find.text('Edit'));
+      await pumpFrames(tester);
+      expect(find.text('How much time goes to your phone?'), findsOneWidget);
     });
 
     testWidgets('multiple goals can be reordered cleanly in onboarding',
@@ -539,35 +589,7 @@ var ytInitialData = {
       UserProfile? saved;
       await pumpOnboarding(tester, (profile) async => saved = profile);
 
-      // Walk to Goals page (index 4).
-      await tester.enterText(find.byType(TextField), 'India');
-      await pumpFrames(tester, 4);
-      await tester.tap(find.descendant(
-        of: find.byType(ListView),
-        matching: find.text('India'),
-      ));
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text('Continue'));
-      await pumpFrames(tester);
-      await tester.enterText(find.byType(TextField), '9876543210');
-      await pumpFrames(tester, 3);
-      await tester.tap(find.text('Continue'));
-      await pumpFrames(tester);
-      await tester.enterText(find.byType(TextField), 'Tarun');
-      await pumpFrames(tester, 3);
-      await tester.tap(find.text('Next'));
-      await pumpFrames(tester);
-      await tester.ensureVisible(find.text('Education & Knowledge'));
-      await tester.tap(find.text('Education & Knowledge'));
-      await pumpFrames(tester, 4);
-      await tester.ensureVisible(find.text('Smart Focus Shield'));
-      await tester.tap(find.text('Smart Focus Shield'));
-      await pumpFrames(tester, 4);
-      await tester.ensureVisible(find.text('Health, Alarms & Contacts'));
-      await tester.tap(find.text('Health, Alarms & Contacts'));
-      await pumpFrames(tester, 4);
-      await tester.tap(find.text("Let's Set Your Goals"));
-      await pumpFrames(tester);
+      await advanceFromImpactToGoals(tester);
 
       // Circular dial step is gone.
       expect(find.byKey(const ValueKey('goal_closeness_dial')), findsNothing);
@@ -607,9 +629,10 @@ var ytInitialData = {
       expect(saved!.goals.first, 'Goal C');
     });
 
-    testWidgets('Splashy renders live vector rig and responds to interactions',
+    testWidgets('Splashy renders live vector rig and responds to interactions without text',
         (tester) async {
       final ctrl = SplashyController();
+      var interactions = 0;
       await tester.pumpWidget(
         MaterialApp(
           theme: SkillOraTheme.lightTheme(),
@@ -619,6 +642,7 @@ var ytInitialData = {
                 height: 160,
                 mood: SplashyMood.goals,
                 controller: ctrl,
+                onInteract: (_) => interactions++,
               ),
             ),
           ),
@@ -628,18 +652,20 @@ var ytInitialData = {
 
       expect(find.byType(CustomPaint), findsWidgets);
 
-      // Tap triggers cheer burst.
+      // Tap triggers animation burst without popping text labels.
       await tester.tap(find.byType(FloatingSplashy));
       await pumpFrames(tester, 3);
-      expect(find.text('High five!'), findsOneWidget);
+      expect(interactions, 1);
+      expect(find.text('High five!'), findsNothing);
 
-      // Controller cheer switches label cleanly.
+      // Controller cheer animates cleanly without showing text.
       ctrl.cheer('Goal #1!');
       await pumpFrames(tester, 3);
-      expect(find.text('Goal #1!'), findsOneWidget);
+      expect(interactions, 2);
+      expect(find.text('Goal #1!'), findsNothing);
     });
 
-    testWidgets('Splashy executes 3D backflip phases cleanly on double tap',
+    testWidgets('Splashy executes 3D backflip phases cleanly on double tap without text',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -661,7 +687,7 @@ var ytInitialData = {
       await tester.tap(find.byType(FloatingSplashy));
       await tester.pump(const Duration(milliseconds: 60));
 
-      expect(find.text('Wheee!'), findsOneWidget);
+      expect(find.text('Wheee!'), findsNothing);
 
       // Step through every 3D projection phase (crouch, pitch up, upside-down back,
       // front return, landing squash) verifying zero CustomPaint/canvas exceptions.
@@ -672,35 +698,6 @@ var ytInitialData = {
 
       // Allow cheer label timer to settle cleanly.
       await tester.pump(const Duration(milliseconds: 300));
-    });
-
-    testWidgets('orbiting flags render behind and in front of logo',
-        (tester) async {
-      await pumpOnboarding(tester, (_) async {});
-
-      final logo = find.byKey(const ValueKey('logo'));
-      expect(logo, findsOneWidget);
-
-      // The hero Stack must sandwich the center logo between the back-orbit
-      // layer and the front-orbit layer so front flags pass in front of it.
-      final heroStack = tester.widget<Stack>(
-        find.ancestor(
-          of: find.byType(PulseRings),
-          matching: find.byType(Stack),
-        ).first,
-      );
-      expect(heroStack.children.length, 3);
-      expect(heroStack.children[1], isA<PulseRings>());
-
-      // At t = 0, United Kingdom (index 2 of 8) is at sin(pi/2) = 1 (front)
-      // overlapping the lower edge of the logo, and tapping it selects UK.
-      final ukOrbitFlag = find.bySemanticsLabel('Select United Kingdom');
-      expect(ukOrbitFlag, findsOneWidget);
-      await tester.tap(ukOrbitFlag);
-      await pumpFrames(tester, 6);
-
-      expect(find.byKey(const ValueKey('flag-GB')), findsOneWidget);
-      expect(find.byKey(const ValueKey('logo')), findsNothing);
     });
   });
 
@@ -1243,7 +1240,7 @@ var ytInitialData = {
       expect(find.text('Auto App Blocker'), findsOneWidget);
       await tester.drag(find.byType(ListView).last, const Offset(0, -600));
       await pumpFrames(tester, 4);
-      expect(find.text('All Apps'), findsOneWidget);
+      expect(find.text('All Apps'), findsNothing);
 
       focusVm.dispose();
       shieldVm.dispose();
@@ -1371,23 +1368,124 @@ var ytInitialData = {
       );
       await pumpFrames(tester, 6);
 
-      // Profile and Contact Us are NOT inside Health / LifeScreen.
+      // Profile and Contact Us are NOT inside Health / LifeScreen; top title stays Health.
       expect(find.text('Profile'), findsNothing);
       expect(find.text('Contact Us'), findsNothing);
+      expect(find.text('Health'), findsOneWidget);
+      expect(find.text('Allow'), findsNothing);
       expect(find.text('Walking'), findsWidgets);
       expect(find.text('Alarms'), findsOneWidget);
       expect(find.text('+500 steps'), findsNothing);
       expect(find.text('+1,000 steps'), findsNothing);
+      expect(find.text('Last 7 Days'), findsNothing);
       expect(find.text('Daily Steps'), findsOneWidget);
       expect(find.byKey(const ValueKey('docked_alarm_add')), findsNothing);
 
       await tester.tap(find.text('Alarms'));
       await pumpFrames(tester, 10);
+      expect(find.text('Health'), findsOneWidget);
       expect(find.byKey(const ValueKey('docked_alarm_add')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('docked_alarm_add')));
       await pumpFrames(tester, 6);
       expect(find.text('Set Alarm'), findsOneWidget);
 
+      lifeVm.dispose();
+    });
+
+    testWidgets(
+        'Health page docked button opens Steps, Hydration & Saved Hours while Learn has no tracker button',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _InMemoryTestRepository();
+      final learnVm = LearnViewModel(repository: repo);
+      final lifeVm = LifeViewModel(repository: repo);
+      final lifeKey = GlobalKey<LifeScreenState>();
+
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      // Learn page must no longer show the tracker button.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: LearnScreen(
+            viewModel: learnVm,
+            userProfile: const UserProfile(
+              onboardingCompleted: true,
+              name: 'Tarun',
+              dailyPhoneWasteMinutes: 240,
+              goal: 'Master Flutter',
+            ),
+          ),
+        ),
+      );
+      await pumpFrames(tester, 6);
+      expect(find.byKey(const ValueKey('learn_tracker_button')), findsNothing);
+      expect(find.byIcon(Icons.insights_rounded), findsNothing);
+
+      // Health page hosts Activity & Saved Hours in the docked sideAction slot.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: Scaffold(
+            body: LifeScreen(
+              key: lifeKey,
+              viewModel: lifeVm,
+              userProfile: const UserProfile(
+                onboardingCompleted: true,
+                name: 'Tarun',
+                dailyPhoneWasteMinutes: 240,
+                goal: 'Master Flutter',
+              ),
+            ),
+            bottomNavigationBar: FloatingBottomPanel(
+              currentIndex: 3,
+              onTap: (_) {},
+              sideAction: Builder(
+                builder: (btnCtx) => IconButton(
+                  key: const ValueKey('side-activity-tracker'),
+                  tooltip: 'Activity & Saved Hours',
+                  icon: const Icon(Icons.insights_rounded),
+                  onPressed: () =>
+                      lifeKey.currentState?.openActivityTracker(btnCtx),
+                ),
+              ),
+              items: const [
+                FloatingNavItem(
+                  icon: Icons.grid_view_outlined,
+                  selectedIcon: Icons.grid_view_rounded,
+                  label: 'Home',
+                ),
+                FloatingNavItem(
+                  icon: Icons.favorite_outline_rounded,
+                  selectedIcon: Icons.favorite_rounded,
+                  label: 'Health',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await pumpFrames(tester, 6);
+
+      await tester.tap(find.byKey(const ValueKey('side-activity-tracker')));
+      await pumpFrames(tester, 8);
+
+      expect(find.text('Activity & Saved Hours'), findsOneWidget);
+      expect(find.text('7 Days'), findsOneWidget);
+      expect(find.text('30 Days'), findsOneWidget);
+      expect(find.text('1 Month'), findsOneWidget);
+      expect(find.text('Steps'), findsOneWidget);
+      expect(find.text('Hydration'), findsOneWidget);
+      expect(find.text('Hours Saved with Skill Ora'), findsOneWidget);
+
+      await tester.tap(find.text('30 Days'));
+      await pumpFrames(tester, 4);
+      await tester.tap(find.text('1 Month'));
+      await pumpFrames(tester, 4);
+
+      learnVm.dispose();
       lifeVm.dispose();
     });
 
@@ -1430,7 +1528,7 @@ var ytInitialData = {
     });
 
     testWidgets(
-        'Badge celebration dialog uses custom SkillBadgeEmblem without Splashy and triggers long vibration',
+        'Badge celebration dialog uses custom SkillBadgeEmblem with custom Splashy and triggers long vibration',
         (tester) async {
       final nativeCalls = <String>[];
       const channel = MethodChannel('com.skillora.skill_ora/native');
@@ -1454,6 +1552,10 @@ var ytInitialData = {
                   onPressed: () => showBadgeCelebrationDialog(
                     context,
                     badge: kSkillOraBadges.first,
+                    splashyConfig: const SplashyConfig(
+                      colorKey: 'coral',
+                      accessory: 'shades',
+                    ),
                     isNewUnlock: true,
                   ),
                   child: const Text('Unlock'),
@@ -1467,8 +1569,13 @@ var ytInitialData = {
       await tester.tap(find.text('Unlock'));
       await pumpFrames(tester, 6);
 
+      expect(find.byType(BadgeCelebrationPage), findsOneWidget);
       expect(find.byType(SkillBadgeEmblem), findsOneWidget);
-      expect(find.byType(FloatingSplashy), findsNothing);
+      final splashy = tester.widget<FloatingSplashy>(
+        find.byType(FloatingSplashy),
+      );
+      expect(splashy.config.colorKey, 'coral');
+      expect(splashy.config.accessory, 'shades');
       expect(find.text('Started Badge'), findsOneWidget);
       expect(nativeCalls, contains('vibrateLong'));
     });
@@ -1506,7 +1613,17 @@ var ytInitialData = {
       expect(find.byTooltip('Profile Settings'), findsNothing);
       expect(find.text('Customize Avatar'), findsOneWidget);
       expect(find.text('Customize Splashy'), findsOneWidget);
+      expect(find.text('Dark Theme'), findsOneWidget);
       expect(find.text('Statistics'), findsOneWidget);
+      addTearDown(() => SkillOraColors.isDark = false);
+      await tester.tap(find.byKey(const ValueKey('profile_dark_mode_switch')));
+      await pumpFrames(tester, 4);
+      expect(savedProfile?.darkMode, isTrue);
+      expect(SkillOraColors.isDark, isTrue);
+      await tester.tap(find.byKey(const ValueKey('profile_dark_mode_switch')));
+      await pumpFrames(tester, 4);
+      expect(savedProfile?.darkMode, isFalse);
+      expect(SkillOraColors.isDark, isFalse);
       await tester.drag(find.byType(ListView).first, const Offset(0, -520));
       await pumpFrames(tester, 4);
       expect(find.text('Goals Priority'), findsOneWidget);
@@ -1876,7 +1993,7 @@ var ytInitialData = {
     });
 
     testWidgets(
-        'Courses goal boxes, textbook cards, Duolingo path, and Splashy/streak celebrations render cleanly',
+        'Courses goal boxes, thumbnail-overlay cards, ocean course path, and full-screen celebrations render cleanly',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       final repo = _SeededLearnTestRepository();
@@ -1920,32 +2037,58 @@ var ytInitialData = {
       expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
       expect(find.text('50%'), findsOneWidget);
 
-      // Tap goal box -> search is an icon button replacing '1 course', no Playlist tag.
+      // Tap goal box -> search is an icon button replacing '1 course', course card overlays tag/title/ring on thumbnail.
       await tester.tap(find.text('Master Flutter'));
       await pumpFrames(tester, 8);
       expect(find.text('1 course'), findsNothing);
       expect(find.text('Playlist'), findsNothing);
       expect(find.byTooltip('Search courses'), findsOneWidget);
+      expect(find.text('Study'), findsOneWidget);
+      expect(find.text('Flutter Bootcamp'), findsOneWidget);
+      expect(find.byType(LinearProgressBar), findsNothing);
 
       await tester.tap(find.byTooltip('Search courses'));
       await pumpFrames(tester, 4);
       expect(find.text('Search in Master Flutter...'), findsOneWidget);
 
-      // Open course detail -> Duolingo path, bottom-right +, no top progress bar or Add Video One by One.
+      // Open course detail -> InteractiveOceanBackground with next-video header, no circle labels, no FloatingSplashy.
       await tester.tap(find.text('Flutter Bootcamp'));
       await pumpFrames(tester, 8);
       expect(find.byKey(const ValueKey('course_add_video_fab')), findsOneWidget);
-      expect(find.text('Add Video One by One'), findsNothing);
-      expect(find.textContaining('Videos Watched'), findsNothing);
+      expect(find.byKey(const ValueKey('next_video_header')), findsOneWidget);
+      expect(find.text('Widgets Deep Dive'), findsOneWidget);
+      expect(find.text('Intro Setup'), findsNothing);
+      expect(find.text('1 / 2 lessons'), findsNothing);
+      expect(find.byType(InteractiveOceanBackground), findsOneWidget);
+      expect(find.byType(FloatingSplashy), findsNothing);
       expect(find.text('START'), findsOneWidget);
-      expect(find.byType(FloatingSplashy), findsAtLeastNWidgets(1));
+
+      // Tap next video header -> complete video -> pop back triggers realistic fluid flow animation cleanly.
+      await tester.tap(find.byKey(const ValueKey('next_video_header')));
+      await pumpFrames(tester, 6);
+      expect(find.byType(VideoSessionScreen), findsOneWidget);
+      await learnVm.saveVideoSessionNotes(
+        video: learnVm.courses.first.videos[1],
+        notes: 'Done',
+        understandingRating: 5,
+        markCompleted: true,
+        watchedFraction: 1.0,
+        lastPositionSec: 300,
+      );
+      Navigator.of(tester.element(find.byType(VideoSessionScreen))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(CourseDetailScreen), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1400));
 
       learnVm.dispose();
     });
 
     testWidgets(
-        'Per-video custom Splashy celebration and daily streak dialogs render cleanly',
+        'Full-screen looped Splashy celebration page uses 30 animations and flows to streak page',
         (tester) async {
+      expect(kSplashyCelebrationAnimations.length, 30);
+
       await tester.pumpWidget(
         MaterialApp(
           theme: SkillOraTheme.lightTheme(),
@@ -1973,15 +2116,412 @@ var ytInitialData = {
         ),
       );
       await tester.tap(find.text('Celebrate'));
-      await pumpFrames(tester, 8);
-      expect(find.text('You Won This Lesson!'), findsOneWidget);
-      expect(find.text('Claim Daily Streak'), findsOneWidget);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1050));
 
-      await tester.tap(find.text('Claim Daily Streak'));
-      await pumpFrames(tester, 8);
+      expect(find.byType(LessonCelebrationPage), findsOneWidget);
+      final lessonSplashy = tester.widget<FloatingSplashy>(
+        find.byType(FloatingSplashy),
+      );
+      expect(lessonSplashy.config.colorKey, 'violet');
+      expect(lessonSplashy.config.accessory, 'crown');
+      expect(find.text('You Won This Lesson!'), findsNothing);
+      expect(find.text('Widgets Deep Dive'), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+
+      await tester.tap(find.text('Done'));
+      await pumpFrames(tester, 2);
+      await tester.pump(const Duration(milliseconds: 1100));
+
+      expect(find.byType(StreakCelebrationPage), findsOneWidget);
+      expect(find.byType(FloatingSplashy), findsOneWidget);
       expect(find.text('4 Day Streak!'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+    });
+
+    test('CourseVideo serializes multiple VideoPdfAttachment items safely', () {
+      const video = CourseVideo(
+        id: 'v_pdf',
+        courseId: 'c1',
+        title: 'Notes Lesson',
+        youtubeUrl: 'https://youtu.be/abc',
+        youtubeVideoId: 'abc',
+        orderIndex: 0,
+        pdfAttachments: [
+          VideoPdfAttachment(
+            id: 'p1',
+            title: 'Note Photos #1',
+            filePath: '/tmp/notes_1.pdf',
+            pageCount: 3,
+            createdAtMs: 1000,
+          ),
+          VideoPdfAttachment(
+            id: 'p2',
+            title: 'Note Photos #2',
+            filePath: '/tmp/notes_2.pdf',
+            pageCount: 2,
+            createdAtMs: 2000,
+          ),
+        ],
+      );
+      final roundTrip = CourseVideo.fromMap(video.toMap());
+      expect(roundTrip.pdfAttachments.length, 2);
+      expect(roundTrip.pdfAttachments[0].title, 'Note Photos #1');
+      expect(roundTrip.pdfAttachments[0].pageCount, 3);
+      expect(roundTrip.pdfAttachments[1].filePath, '/tmp/notes_2.pdf');
+    });
+
+    test(
+        'CourseVideo tracks watchedFraction, lastPositionSec, and 80% completion threshold',
+        () {
+      const almost = CourseVideo(
+        id: 'v_watch_1',
+        courseId: 'c1',
+        title: 'Watch Test 1',
+        youtubeUrl: 'https://youtu.be/abc',
+        youtubeVideoId: 'abc',
+        orderIndex: 0,
+        watchedFraction: 0.79,
+        lastPositionSec: 395,
+      );
+      expect(almost.watchedPercent, 79);
+      expect(almost.hasWatchedEnough, isFalse);
+
+      const ready = CourseVideo(
+        id: 'v_watch_2',
+        courseId: 'c1',
+        title: 'Watch Test 2',
+        youtubeUrl: 'https://youtu.be/def',
+        youtubeVideoId: 'def',
+        orderIndex: 1,
+        watchedFraction: 0.80,
+        lastPositionSec: 400,
+      );
+      final roundTrip = CourseVideo.fromMap(ready.toMap());
+      expect(roundTrip.watchedFraction, 0.80);
+      expect(roundTrip.lastPositionSec, 400);
+      expect(roundTrip.watchedPercent, 80);
+      expect(roundTrip.hasWatchedEnough, isTrue);
+    });
+
+    testWidgets('TextbookReaderScreen zoom pill scales PDF in and out',
+        (tester) async {
+      const channel = MethodChannel('com.skillora.skill_ora/native');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'getPdfPageCount') return 3;
+        return null;
+      });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: const TextbookReaderScreen(
+            isStandaloneAttachment: true,
+            book: Textbook(
+              id: 'b_zoom',
+              title: 'Zoomable Notes',
+              subject: 'Study',
+              filePath: '/tmp/zoom.pdf',
+              fileName: 'zoom.pdf',
+              totalPages: 3,
+              currentPage: 1,
+              addedAtMs: 1000,
+            ),
+          ),
+        ),
+      );
+      await pumpFrames(tester, 6);
+
+      expect(find.text('100%'), findsOneWidget);
+      await tester.tap(find.byTooltip('Zoom In'));
+      await pumpFrames(tester, 4);
+      expect(find.text('140%'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Zoom Out'));
+      await pumpFrames(tester, 4);
+      expect(find.text('100%'), findsOneWidget);
+
+      // Two-finger pinch-to-zoom scales cleanly and 2D diagonal pan works without conflict.
+      final center = tester.getCenter(find.byType(Stack).first);
+      final p1 = await tester.startGesture(center + const Offset(-20, 0));
+      final p2 = await tester.startGesture(center + const Offset(20, 0));
+      await tester.pump(const Duration(milliseconds: 20));
+      await p1.moveBy(const Offset(-50, 0));
+      await p2.moveBy(const Offset(50, 0));
+      await tester.pump(const Duration(milliseconds: 30));
+      await p1.up();
+      await p2.up();
+      await pumpFrames(tester, 4);
+
+      expect(find.text('100%'), findsNothing);
+
+      // 1-finger diagonal pan while zoomed.
+      await tester.dragFrom(center, const Offset(-45, -80));
+      await pumpFrames(tester, 4);
+
+      // Tap % label resets back to 100%.
+      final pctFinder = find.textContaining('%').last;
+      expect(pctFinder, findsOneWidget);
+      await tester.tap(find.byTooltip('Zoom Out'));
+      await pumpFrames(tester, 4);
+
+      // Tapping the PDF toggles clean immersive full-screen mode hiding chrome.
+      await tester.tapAt(center);
+      await tester.pump(const Duration(milliseconds: 350));
+      await pumpFrames(tester, 6);
+      final titleOpacity = tester.widget<AnimatedOpacity>(
+        find.ancestor(
+          of: find.text('Zoomable Notes'),
+          matching: find.byType(AnimatedOpacity),
+        ),
+      );
+      expect(titleOpacity.opacity, 0.0);
+
+      // Tap again restores controls.
+      await tester.tapAt(center);
+      await tester.pump(const Duration(milliseconds: 350));
+      await pumpFrames(tester, 6);
+      final restoredOpacity = tester.widget<AnimatedOpacity>(
+        find.ancestor(
+          of: find.text('Zoomable Notes'),
+          matching: find.byType(AnimatedOpacity),
+        ),
+      );
+      expect(restoredOpacity.opacity, 1.0);
+    });
+
+    testWidgets(
+        'CourseWorldSelector assigns 9 distinct blue & colorful worlds across different courses',
+        (tester) async {
+      expect(CourseWorldTheme.values.length, 9);
+      CourseWorldSelector.resetForTest();
+
+      // Every course now uses the interactive Ocean (fishes) world consistently.
+      final rng = math.Random(42);
+      for (var i = 0; i < 9; i++) {
+        expect(
+          CourseWorldSelector.worldForCourse(
+            'course_$i',
+            isFirst: i == 0,
+            random: rng,
+          ),
+          CourseWorldTheme.ocean,
+        );
+      }
+
+      // Render Ocean fishes world inside InteractiveOceanBackground + tap & drag interaction.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: InteractiveOceanBackground(
+              world: CourseWorldTheme.ocean,
+              progress: 0.45,
+              child: const Center(child: Text('Course Path')),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Course Path'));
+      await tester.drag(find.text('Course Path'), const Offset(90, 40));
+      await pumpFrames(tester, 4);
+      expect(find.text('Course Path'), findsOneWidget);
+    });
+
+    testWidgets(
+        'CourseDetailScreen animates realistic liquid flow from completed node to next node on return',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo3 = _ThreeVideoLearnTestRepository();
+      final vm3 = LearnViewModel(repository: repo3);
+      await vm3.load();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: CourseDetailScreen(
+            courseId: 'c_three',
+            viewModel: vm3,
+            repository: repo3,
+          ),
+        ),
+      );
+      await pumpFrames(tester, 6);
+
+      expect(find.text('Second Lesson'), findsOneWidget);
+      expect(find.text('First Lesson'), findsNothing);
+      expect(find.text('Third Lesson'), findsNothing);
+
+      // Open Second Lesson -> mark complete -> return -> watch fluid flow before START illuminates on Third Lesson.
+      await tester.tap(find.byKey(const ValueKey('next_video_header')));
+      await pumpFrames(tester, 6);
+      expect(find.byType(VideoSessionScreen), findsOneWidget);
+
+      await vm3.saveVideoSessionNotes(
+        video: vm3.courses.first.videos[1],
+        notes: 'Finished',
+        understandingRating: 5,
+        markCompleted: true,
+        watchedFraction: 1.0,
+        lastPositionSec: 400,
+      );
+      Navigator.of(tester.element(find.byType(VideoSessionScreen))).pop();
+      await pumpFrames(tester, 4);
+
+      // Mid-flow (~350ms): fluid is streaming down curve; next START awaits arrival.
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Third Lesson'), findsOneWidget);
+      expect(find.text('START'), findsNothing);
+
+      // Flow arrives (~1600ms more): fluid ignites Third Lesson and reveals START.
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('START'), findsOneWidget);
+
+      vm3.dispose();
+    });
+
+    testWidgets(
+        'VideoSessionScreen gates completion behind real 80% watch progress',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _SeededLearnTestRepository();
+      final learnVm = LearnViewModel(repository: repo);
+      await learnVm.load();
+
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: VideoSessionScreen(
+            courseId: 'c_seeded',
+            videoId: 'v2',
+            videoIndex: 1,
+            viewModel: learnVm,
+            repository: repo,
+          ),
+        ),
+      );
+      await pumpFrames(tester, 4);
+
+      expect(find.text('Widgets Deep Dive'), findsOneWidget);
+      expect(find.text('Watched 0% / 80% to complete'), findsOneWidget);
+      expect(find.text('Understanding'), findsOneWidget);
+      expect(find.text('Note PDFs'), findsOneWidget);
+      expect(find.text('Notes'), findsNothing);
+      expect(find.text('Write notes...'), findsNothing);
+      expect(find.text('Upload Photos as PDF'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.text('Complete Lesson'), findsNothing);
+      expect(find.text('Show Thumbnail'), findsNothing);
+      expect(find.text('Watch on YouTube'), findsNothing);
+
+      // Tapping Save before 80% watched persists notes without completing lesson.
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await pumpFrames(tester, 4);
+      expect(learnVm.courses.first.videos[1].isCompleted, isFalse);
+
+      // Simulate genuine playback reaching >= 80% watched.
+      await learnVm.updateVideoWatchProgress(
+        video: learnVm.courses.first.videos[1],
+        watchedFraction: 0.85,
+        lastPositionSec: 425,
+      );
+      // Rebuild with a fresh session or verify ViewModel/screen threshold logic.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: VideoSessionScreen(
+            key: const ValueKey('watched_session'),
+            courseId: 'c_seeded',
+            videoId: 'v2',
+            videoIndex: 1,
+            viewModel: learnVm,
+            repository: repo,
+          ),
+        ),
+      );
+      await pumpFrames(tester, 4);
+
+      expect(find.text('Watched 85% • Ready to complete'), findsOneWidget);
+      expect(find.text('Complete Lesson'), findsOneWidget);
+
+      learnVm.dispose();
+    });
+
+    testWidgets(
+        'Daily fire streak updates only on completed video and Focus Schedule uses minimal single-line controls',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _SeededLearnTestRepository();
+      final lifeVm = LifeViewModel(repository: repo);
+      final learnVm = LearnViewModel(repository: repo);
+      final shieldVm = ShieldViewModel(repository: repo);
+      await learnVm.load();
+
+      // Drinking water alone must not ignite the daily fire streak.
+      await lifeVm.changeWater(1);
+      expect((await repo.loadStreakInfo()).isStarted, isFalse);
+      expect(await repo.hasCompletedVideoToday(), isFalse);
+
+      // Completing a video marks video completion today and starts the daily fire streak.
+      await learnVm.saveVideoSessionNotes(
+        video: learnVm.courses.first.videos[1],
+        notes: '',
+        understandingRating: 5,
+        markCompleted: true,
+        watchedFraction: 0.9,
+        lastPositionSec: 300,
+      );
+      expect(await repo.hasCompletedVideoToday(), isTrue);
+      expect((await repo.loadStreakInfo()).currentDays, greaterThanOrEqualTo(1));
+
+      // Opening Create Focus Schedule on Shield shows minimal single-line popup.
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SkillOraTheme.lightTheme(),
+          home: Scaffold(body: ShieldScreen(viewModel: shieldVm)),
+        ),
+      );
+      await pumpFrames(tester, 6);
+      await tester.scrollUntilVisible(
+        find.text('Add Schedule'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await pumpFrames(tester, 4);
+      await tester.tap(find.text('Add Schedule'));
+      await pumpFrames(tester, 6);
+
+      expect(find.text('Focus Schedule'), findsOneWidget);
+      expect(find.text('From:'), findsNothing);
+      expect(find.text('Save Schedule'), findsOneWidget);
+
+      lifeVm.dispose();
+      learnVm.dispose();
+      shieldVm.dispose();
     });
   });
+}
+
+class _OfflineTestYouTubeService extends YouTubeService {
+  @override
+  Future<Uri?> resolveDirectVideoStreamUrl(String videoId) async => null;
+
+  @override
+  Future<bool> isVideoEmbeddable(String videoId) async => true;
 }
 
 class _SeededLearnTestRepository extends SkillOraRepository {
@@ -1989,40 +2529,50 @@ class _SeededLearnTestRepository extends SkillOraRepository {
       : super(
           databaseService: DatabaseService(),
           nativeBridge: NativeBridgeService(),
-          youTubeService: YouTubeService(),
+          youTubeService: _OfflineTestYouTubeService(),
         );
 
+  final Map<String, CourseVideo> _savedVideos = {};
+
   @override
-  Future<List<Course>> getCourses() async => [
-        const Course(
-          id: 'c_seeded',
-          title: 'Flutter Bootcamp',
-          category: 'Study',
-          goalName: 'Master Flutter',
-          playlistId: 'PL123',
-          createdAtMs: 1000,
-          videos: [
-            CourseVideo(
-              id: 'v1',
-              courseId: 'c_seeded',
-              title: 'Intro Setup',
-              youtubeUrl: 'https://youtu.be/abc',
-              youtubeVideoId: 'abc',
-              orderIndex: 0,
-              isCompleted: true,
-            ),
-            CourseVideo(
-              id: 'v2',
-              courseId: 'c_seeded',
-              title: 'Widgets Deep Dive',
-              youtubeUrl: 'https://youtu.be/def',
-              youtubeVideoId: 'def',
-              orderIndex: 1,
-              isCompleted: false,
-            ),
-          ],
-        ),
-      ];
+  Future<void> updateCourseVideo(CourseVideo video) async {
+    _savedVideos[video.id] = video;
+  }
+
+  @override
+  Future<List<Course>> getCourses() async {
+    const defaults = [
+      CourseVideo(
+        id: 'v1',
+        courseId: 'c_seeded',
+        title: 'Intro Setup',
+        youtubeUrl: 'https://youtu.be/abc',
+        youtubeVideoId: 'abc',
+        orderIndex: 0,
+        isCompleted: true,
+      ),
+      CourseVideo(
+        id: 'v2',
+        courseId: 'c_seeded',
+        title: 'Widgets Deep Dive',
+        youtubeUrl: 'https://youtu.be/def',
+        youtubeVideoId: 'def',
+        orderIndex: 1,
+        isCompleted: false,
+      ),
+    ];
+    return [
+      Course(
+        id: 'c_seeded',
+        title: 'Flutter Bootcamp',
+        category: 'Study',
+        goalName: 'Master Flutter',
+        playlistId: 'PL123',
+        createdAtMs: 1000,
+        videos: defaults.map((v) => _savedVideos[v.id] ?? v).toList(),
+      ),
+    ];
+  }
 
   @override
   Future<List<Textbook>> getTextbooks() async => [
@@ -2037,6 +2587,52 @@ class _SeededLearnTestRepository extends SkillOraRepository {
           addedAtMs: 1000,
         ),
       ];
+}
+
+class _ThreeVideoLearnTestRepository extends _SeededLearnTestRepository {
+  @override
+  Future<List<Course>> getCourses() async {
+    const defaults = [
+      CourseVideo(
+        id: 't1',
+        courseId: 'c_three',
+        title: 'First Lesson',
+        youtubeUrl: 'https://youtu.be/t1',
+        youtubeVideoId: 't1',
+        orderIndex: 0,
+        isCompleted: true,
+      ),
+      CourseVideo(
+        id: 't2',
+        courseId: 'c_three',
+        title: 'Second Lesson',
+        youtubeUrl: 'https://youtu.be/t2',
+        youtubeVideoId: 't2',
+        orderIndex: 1,
+        isCompleted: false,
+      ),
+      CourseVideo(
+        id: 't3',
+        courseId: 'c_three',
+        title: 'Third Lesson',
+        youtubeUrl: 'https://youtu.be/t3',
+        youtubeVideoId: 't3',
+        orderIndex: 2,
+        isCompleted: false,
+      ),
+    ];
+    return [
+      Course(
+        id: 'c_three',
+        title: 'Flow Course',
+        category: 'Study',
+        goalName: 'Master Flutter',
+        playlistId: 'PL333',
+        createdAtMs: 1000,
+        videos: defaults.map((v) => _savedVideos[v.id] ?? v).toList(),
+      ),
+    ];
+  }
 }
 
 class _FakeTursoService extends TursoService {

@@ -18,6 +18,8 @@ class UserProfile {
     this.onboardingCompleted = false,
     this.countryIso = '',
     this.phoneNumber = '',
+    this.age = 0,
+    this.dailyPhoneWasteMinutes = 0,
     this.name = '',
     this.goal = '',
     this.goalCloseness = 25,
@@ -27,6 +29,7 @@ class UserProfile {
     this.unlockedBadges = const [],
     this.avatarConfig = const AvatarConfig(),
     this.splashyConfig = const SplashyConfig(),
+    this.darkMode = false,
   });
 
   final String userId;
@@ -34,6 +37,8 @@ class UserProfile {
   final bool onboardingCompleted;
   final String countryIso; // ISO 3166-1 alpha-2, e.g. 'IN'
   final String phoneNumber;
+  final int age;
+  final int dailyPhoneWasteMinutes;
   final String name;
   final String goal;
   final int goalCloseness; // 0..100
@@ -43,6 +48,7 @@ class UserProfile {
   final List<String> unlockedBadges;
   final AvatarConfig avatarConfig;
   final SplashyConfig splashyConfig;
+  final bool darkMode;
 
   bool hasBadge(String badgeId) => unlockedBadges.contains(badgeId);
 
@@ -148,6 +154,8 @@ class UserProfile {
     bool? onboardingCompleted,
     String? countryIso,
     String? phoneNumber,
+    int? age,
+    int? dailyPhoneWasteMinutes,
     String? name,
     String? goal,
     int? goalCloseness,
@@ -157,6 +165,7 @@ class UserProfile {
     List<String>? unlockedBadges,
     AvatarConfig? avatarConfig,
     SplashyConfig? splashyConfig,
+    bool? darkMode,
   }) {
     return UserProfile(
       userId: userId ?? this.userId,
@@ -164,6 +173,9 @@ class UserProfile {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       countryIso: countryIso ?? this.countryIso,
       phoneNumber: phoneNumber ?? this.phoneNumber,
+      age: age ?? this.age,
+      dailyPhoneWasteMinutes:
+          dailyPhoneWasteMinutes ?? this.dailyPhoneWasteMinutes,
       name: name ?? this.name,
       goal: goal ?? this.goal,
       goalCloseness: goalCloseness ?? this.goalCloseness,
@@ -176,6 +188,7 @@ class UserProfile {
           : List.unmodifiable({...this.unlockedBadges, ...unlockedBadges}),
       avatarConfig: avatarConfig ?? this.avatarConfig,
       splashyConfig: splashyConfig ?? this.splashyConfig,
+      darkMode: darkMode ?? this.darkMode,
     );
   }
 }
@@ -505,7 +518,6 @@ class SkillOraRepository {
   Future<void> recordFocusSession(FocusSessionRecord session) async {
     final db = await _dbService.database;
     await db.insert('focus_sessions', session.toMap());
-    await markActivityToday();
   }
 
   // ── Alarms ───────────────────────────────────────────────────────────────
@@ -611,8 +623,11 @@ class SkillOraRepository {
   Future<int> getWaterGlassesToday() async {
     final prefs = await SharedPreferences.getInstance();
     final today = _todayKey();
-    if (prefs.getString('health_water_date') != today) return 0;
-    return prefs.getInt('health_water_count') ?? 0;
+    if (prefs.getString('health_water_date') == today) {
+      return prefs.getInt('health_water_count') ?? 0;
+    }
+    final hist = await getWaterHistoryMap();
+    return hist[today] ?? 0;
   }
 
   Future<int> updateWaterGlassesToday(int count) async {
@@ -621,13 +636,110 @@ class SkillOraRepository {
     final clamped = count.clamp(0, 20);
     await prefs.setString('health_water_date', today);
     await prefs.setInt('health_water_count', clamped);
+    final hist = await getWaterHistoryMap();
+    hist[today] = clamped;
+    await _saveDateIntMap(prefs, 'health_water_history_json', hist);
     return clamped;
+  }
+
+  Future<Map<String, int>> getWaterHistoryMap() async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = _decodeDateIntMap(
+      prefs.getString('health_water_history_json'),
+    );
+    final today = _todayKey();
+    if (prefs.getString('health_water_date') == today) {
+      map[today] = prefs.getInt('health_water_count') ?? (map[today] ?? 0);
+    }
+    return map;
+  }
+
+  Future<void> recordTodaySavedMinutes(int minutes) async {
+    if (minutes <= 0) return;
+    final prefs = await SharedPreferences.getInstance();
+    final today = _todayKey();
+    final hist = _decodeDateIntMap(
+      prefs.getString('skillora_saved_minutes_history_json'),
+    );
+    final prev = hist[today] ?? 0;
+    if (minutes > prev) {
+      hist[today] = minutes;
+      await _saveDateIntMap(prefs, 'skillora_saved_minutes_history_json', hist);
+    }
+  }
+
+  Future<Map<String, int>> getSavedMinutesHistoryMap() async {
+    final prefs = await SharedPreferences.getInstance();
+    final map = _decodeDateIntMap(
+      prefs.getString('skillora_saved_minutes_history_json'),
+    );
+    try {
+      final db = await _dbService.database;
+      final sessionRows = await db.query(
+        'focus_sessions',
+        columns: ['minutes', 'completed_at_ms'],
+      );
+      final focusByDay = <String, int>{};
+      for (final row in sessionRows) {
+        final min = (row['minutes'] as num?)?.toInt() ?? 0;
+        final ms = (row['completed_at_ms'] as num?)?.toInt() ?? 0;
+        if (min > 0 && ms > 0) {
+          final key = _dateKey(DateTime.fromMillisecondsSinceEpoch(ms));
+          focusByDay[key] = (focusByDay[key] ?? 0) + min;
+        }
+      }
+      for (final entry in focusByDay.entries) {
+        map[entry.key] = (map[entry.key] ?? 0) + entry.value;
+      }
+    } catch (_) {
+      // Safe fallback in unit tests without SQLite plugin initialization.
+    }
+    return map;
+  }
+
+  Map<String, int> _decodeDateIntMap(String? raw) {
+    final result = <String, int>{};
+    if (raw == null || raw.isEmpty) return result;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      for (final entry in decoded.entries) {
+        final v = (entry.value as num?)?.toInt();
+        if (v != null && v >= 0) result[entry.key] = v;
+      }
+    } catch (_) {}
+    return result;
+  }
+
+  Future<void> _saveDateIntMap(
+    SharedPreferences prefs,
+    String key,
+    Map<String, int> map,
+  ) async {
+    final sortedKeys = map.keys.toList()..sort();
+    final trimmed = sortedKeys.length > 90
+        ? sortedKeys.sublist(sortedKeys.length - 90)
+        : sortedKeys;
+    final compact = <String, int>{
+      for (final k in trimmed) k: map[k]!,
+    };
+    await prefs.setString(key, jsonEncode(compact));
   }
 
   String _todayKey() => _dateKey(DateTime.now());
 
   String _dateKey(DateTime dt) =>
       '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  Future<bool> hasCompletedVideoToday() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('streak_last_video_date') == _todayKey();
+  }
+
+  Future<void> markVideoCompletedToday() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('streak_last_video_date', _todayKey());
+    await markActivityToday();
+  }
 
   Future<void> markActivityToday() async {
     final prefs = await SharedPreferences.getInstance();
@@ -654,14 +766,6 @@ class SkillOraRepository {
 
     try {
       final db = await _dbService.database;
-      final sessionRows =
-          await db.query('focus_sessions', columns: ['completed_at_ms']);
-      for (final row in sessionRows) {
-        final ms = (row['completed_at_ms'] as int?) ?? 0;
-        if (ms > 0) {
-          dates.add(_dateKey(DateTime.fromMillisecondsSinceEpoch(ms)));
-        }
-      }
       final videoRows = await db.query(
         'course_videos',
         columns: ['last_updated_ms'],
@@ -766,6 +870,8 @@ class SkillOraRepository {
       onboardingCompleted: prefs.getBool('user_onboarding_done') ?? false,
       countryIso: prefs.getString('user_country_iso') ?? '',
       phoneNumber: prefs.getString('user_phone') ?? '',
+      age: prefs.getInt('user_age') ?? 0,
+      dailyPhoneWasteMinutes: prefs.getInt('user_daily_phone_waste_min') ?? 0,
       name: prefs.getString('user_name') ?? '',
       goal: prefs.getString('user_goal') ?? '',
       goalCloseness: prefs.getInt('user_goal_closeness') ?? 25,
@@ -778,6 +884,7 @@ class SkillOraRepository {
           List.unmodifiable(prefs.getStringList('user_unlocked_badges') ?? const []),
       avatarConfig: avatarConfig,
       splashyConfig: splashyConfig,
+      darkMode: prefs.getBool('user_dark_mode') ?? false,
     );
   }
 
@@ -792,6 +899,11 @@ class SkillOraRepository {
     await prefs.setBool('user_onboarding_done', profile.onboardingCompleted);
     await prefs.setString('user_country_iso', profile.countryIso);
     await prefs.setString('user_phone', profile.phoneNumber);
+    await prefs.setInt('user_age', profile.age);
+    await prefs.setInt(
+      'user_daily_phone_waste_min',
+      profile.dailyPhoneWasteMinutes,
+    );
     await prefs.setString('user_name', profile.name);
     await prefs.setString('user_goal', profile.goal);
     await prefs.setInt('user_goal_closeness', profile.goalCloseness.clamp(0, 100));
@@ -825,6 +937,7 @@ class SkillOraRepository {
       'user_splashy_config_json',
       jsonEncode(profile.splashyConfig.toMap()),
     );
+    await prefs.setBool('user_dark_mode', profile.darkMode);
   }
 
   /// Exports local SQLite study data as a compact JSON map for Turso cloud backup.

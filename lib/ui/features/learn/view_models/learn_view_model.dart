@@ -145,7 +145,7 @@ class LearnViewModel extends ChangeNotifier {
     );
     await _repo.updateCourseVideo(updated);
     if (completedNow) {
-      await _repo.markActivityToday();
+      await _repo.markVideoCompletedToday();
     }
     _replaceLocalVideo(updated);
   }
@@ -155,18 +155,48 @@ class LearnViewModel extends ChangeNotifier {
     required String notes,
     required int understandingRating,
     bool? markCompleted,
+    double? watchedFraction,
+    int? lastPositionSec,
   }) async {
     final isDone = markCompleted ?? video.isCompleted;
+    final nextWatched = watchedFraction != null
+        ? (watchedFraction > video.watchedFraction
+            ? watchedFraction
+            : video.watchedFraction)
+        : video.watchedFraction;
     final updated = video.copyWith(
       notes: notes,
       understandingRating: understandingRating,
       isCompleted: isDone,
+      watchedFraction: nextWatched.clamp(0.0, 1.0),
+      lastPositionSec: lastPositionSec ?? video.lastPositionSec,
       lastUpdatedMs: DateTime.now().millisecondsSinceEpoch,
     );
     await _repo.updateCourseVideo(updated);
     if (isDone) {
-      await _repo.markActivityToday();
+      await _repo.markVideoCompletedToday();
     }
+    _replaceLocalVideo(updated);
+  }
+
+  Future<void> updateVideoWatchProgress({
+    required CourseVideo video,
+    required double watchedFraction,
+    required int lastPositionSec,
+  }) async {
+    final merged = watchedFraction > video.watchedFraction
+        ? watchedFraction
+        : video.watchedFraction;
+    if ((merged - video.watchedFraction).abs() < 0.01 &&
+        lastPositionSec == video.lastPositionSec) {
+      return;
+    }
+    final updated = video.copyWith(
+      watchedFraction: merged.clamp(0.0, 1.0),
+      lastPositionSec: lastPositionSec,
+      lastUpdatedMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    await _repo.updateCourseVideo(updated);
     _replaceLocalVideo(updated);
   }
 
@@ -200,6 +230,159 @@ class LearnViewModel extends ChangeNotifier {
     await _repo.deleteCourse(courseId);
     _courses = _courses.where((c) => c.id != courseId).toList();
     notifyListeners();
+  }
+
+  Future<Uri?> resolveDirectVideoStreamUrl(String videoId) {
+    return _repo.youtube.resolveDirectVideoStreamUrl(videoId);
+  }
+
+  void prefetchVideoStream(String videoId) {
+    _repo.youtube.prefetchVideoStream(videoId);
+  }
+
+  Future<bool> isVideoEmbeddable(String videoId) {
+    return _repo.youtube.isVideoEmbeddable(videoId);
+  }
+
+  Future<VideoPdfAttachment?> pickPhotosAndCreatePdf({
+    required CourseVideo video,
+    String? title,
+  }) async {
+    final picked = await FilePicker.pickFiles(type: FileType.image);
+    final paths = picked
+        .map((f) => f.path)
+        .whereType<String>()
+        .where((path) => path.isNotEmpty)
+        .toList();
+    if (paths.isEmpty) return null;
+    return addVideoPdfFromImagePaths(
+      video: video,
+      imagePaths: paths,
+      title: title,
+    );
+  }
+
+  Future<VideoPdfAttachment?> addVideoPdfFromImagePaths({
+    required CourseVideo video,
+    required List<String> imagePaths,
+    String? title,
+  }) async {
+    if (imagePaths.isEmpty) return null;
+    _isImporting = true;
+    notifyListeners();
+    try {
+      final appDocs = await getApplicationDocumentsDirectory();
+      final pdfDir = Directory(p.join(appDocs.path, 'video_notes_pdfs'));
+      if (!pdfDir.existsSync()) {
+        pdfDir.createSync(recursive: true);
+      }
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final outPath = p.join(pdfDir.path, 'notes_${video.id}_$now.pdf');
+      final pages = await _repo.native.createPdfFromImages(imagePaths, outPath);
+      if (pages <= 0) return null;
+
+      final nextNum = video.pdfAttachments.length + 1;
+      final cleanTitle = (title != null && title.trim().isNotEmpty)
+          ? title.trim()
+          : 'Note Photos #$nextNum';
+
+      final attachment = VideoPdfAttachment(
+        id: 'vpdf_$now',
+        title: cleanTitle,
+        filePath: outPath,
+        pageCount: pages,
+        createdAtMs: now,
+      );
+
+      final updated = video.copyWith(
+        pdfAttachments: [...video.pdfAttachments, attachment],
+        lastUpdatedMs: now,
+      );
+      await _repo.updateCourseVideo(updated);
+      _replaceLocalVideo(updated);
+      return attachment;
+    } finally {
+      _isImporting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<VideoPdfAttachment>> pickAndAttachExistingPdfs({
+    required CourseVideo video,
+  }) async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['pdf'],
+    );
+    if (picked.isEmpty) return const [];
+
+    _isImporting = true;
+    notifyListeners();
+    try {
+      final appDocs = await getApplicationDocumentsDirectory();
+      final pdfDir = Directory(p.join(appDocs.path, 'video_notes_pdfs'));
+      if (!pdfDir.existsSync()) {
+        pdfDir.createSync(recursive: true);
+      }
+
+      var currentAttachments = [...video.pdfAttachments];
+      final added = <VideoPdfAttachment>[];
+      for (final file in picked) {
+        final srcPath = file.path;
+        if (srcPath == null || srcPath.isEmpty) continue;
+        final now = DateTime.now().millisecondsSinceEpoch + added.length;
+        final outPath = p.join(pdfDir.path, 'attach_${video.id}_$now.pdf');
+        await File(srcPath).copy(outPath);
+        final count = await _repo.native.getPdfPageCount(outPath);
+        final attachment = VideoPdfAttachment(
+          id: 'vpdf_$now',
+          title: p.basenameWithoutExtension(file.name),
+          filePath: outPath,
+          pageCount: count > 0 ? count : 1,
+          createdAtMs: now,
+        );
+        currentAttachments.add(attachment);
+        added.add(attachment);
+      }
+
+      if (added.isNotEmpty) {
+        final updated = video.copyWith(
+          pdfAttachments: currentAttachments,
+          lastUpdatedMs: DateTime.now().millisecondsSinceEpoch,
+        );
+        await _repo.updateCourseVideo(updated);
+        _replaceLocalVideo(updated);
+      }
+      return added;
+    } finally {
+      _isImporting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeVideoPdfAttachment({
+    required CourseVideo video,
+    required String attachmentId,
+  }) async {
+    final target = video.pdfAttachments
+        .cast<VideoPdfAttachment?>()
+        .firstWhere((a) => a?.id == attachmentId, orElse: () => null);
+    if (target != null) {
+      try {
+        final f = File(target.filePath);
+        if (f.existsSync()) f.deleteSync();
+      } catch (_) {}
+    }
+
+    final updated = video.copyWith(
+      pdfAttachments: video.pdfAttachments
+          .where((a) => a.id != attachmentId)
+          .toList(growable: false),
+      lastUpdatedMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    await _repo.updateCourseVideo(updated);
+    _replaceLocalVideo(updated);
   }
 
   void _replaceLocalVideo(CourseVideo updated) {
@@ -276,9 +459,6 @@ class LearnViewModel extends ChangeNotifier {
       notes: notes ?? book.notes,
     );
     await _repo.updateTextbook(updated);
-    if (currentPage != null && currentPage != book.currentPage) {
-      await _repo.markActivityToday();
-    }
     _textbooks = _textbooks.map((b) => b.id == updated.id ? updated : b).toList();
     notifyListeners();
   }

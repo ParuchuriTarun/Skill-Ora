@@ -180,6 +180,9 @@ class SplashyConfig {
     ('stars', 'Stars'),
   ];
 
+  bool get isCustomized =>
+      colorKey != 'ocean' || accessory != 'none' || spoutEffect != 'droplets';
+
   (Color light, Color dark) get resolvedColors {
     for (final item in colorOptions) {
       if (item.$1 == colorKey) return (item.$3, item.$4);
@@ -263,9 +266,9 @@ const kSkillOraBadges = <SkillBadge>[
   SkillBadge(
     id: 'streak',
     title: 'On Fire',
-    description: 'Active daily streak',
+    description: 'Complete a video daily',
     icon: Icons.local_fire_department_rounded,
-    color: Color(0xFFF59E0B),
+    color: Color(0xFFF97316),
   ),
   SkillBadge(
     id: 'walker',

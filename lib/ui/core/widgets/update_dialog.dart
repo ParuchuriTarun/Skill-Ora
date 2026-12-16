@@ -162,7 +162,7 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'New update',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -187,7 +187,7 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
               Text(
                 _statusText,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: SkillOraColors.textSecondary,
@@ -200,7 +200,7 @@ class _UpdatePopupDialogState extends State<_UpdatePopupDialog>
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
                   color: SkillOraColors.danger,
@@ -272,7 +272,7 @@ Future<void> showUpdatesManagerSheet(
             const SizedBox(height: 4),
             Text(
               'Installed: v${installed['versionName']} (Build ${installed['versionCode']})',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 color: SkillOraColors.textSecondary,
                 fontFeatures: [FontFeature.tabularFigures()],
@@ -282,7 +282,7 @@ Future<void> showUpdatesManagerSheet(
               const SizedBox(height: 12),
               Text(
                 statusMsg!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: SkillOraColors.primary,

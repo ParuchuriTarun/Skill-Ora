@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/widgets/clay_widgets.dart';
 
 /// Reorders [goals] using Flutter `ReorderableListView` index conventions.
 void reorderGoalList(List<String> goals, int oldIndex, int newIndex) {
@@ -63,24 +64,8 @@ class GoalTagInput extends StatelessWidget {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-            decoration: BoxDecoration(
-              color: focused ? SkillOraColors.surface : SkillOraColors.surfaceAlt,
-              borderRadius: BorderRadius.circular(SkillOraRadii.lg),
-              border: Border.all(
-                color: focused ? SkillOraColors.primary : SkillOraColors.border,
-                width: focused ? 1.6 : 1,
-              ),
-              boxShadow: focused
-                  ? [
-                      BoxShadow(
-                        color: SkillOraColors.primary.withValues(alpha: 0.14),
-                        blurRadius: 16,
-                        offset: const Offset(0, 5),
-                      ),
-                    ]
-                  : const [],
-            ),
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            decoration: clayRecessedDecoration(radius: SkillOraRadii.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -101,7 +86,7 @@ class GoalTagInput extends StatelessWidget {
                                   children: [
                                     Padding(
                                       padding: const EdgeInsets.only(bottom: 6),
-                                      child: const Text(
+                                      child: Text(
                                         'GOAL ORDER',
                                         style: TextStyle(
                                           fontSize: 11,
@@ -220,7 +205,7 @@ class GoalTagInput extends StatelessWidget {
                               onCommit();
                               focusNode.requestFocus();
                             },
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w600,
                               color: SkillOraColors.textPrimary,
@@ -238,7 +223,7 @@ class GoalTagInput extends StatelessWidget {
                                   : (atLimit
                                       ? 'Goal limit reached'
                                       : 'Add another goal...'),
-                              hintStyle: const TextStyle(
+                              hintStyle: TextStyle(
                                 fontSize: 14.5,
                                 color: SkillOraColors.textTertiary,
                               ),
@@ -323,7 +308,7 @@ class GoalTagInput extends StatelessWidget {
                                 alignment: Alignment.centerLeft,
                                 child: Text(
                                   notice!,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: SkillOraColors.primary,
@@ -334,7 +319,7 @@ class GoalTagInput extends StatelessWidget {
                     ),
                     Text(
                       '${goals.length}/$maxGoals',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: SkillOraColors.textSecondary,
@@ -390,7 +375,7 @@ class _GoalTag extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: SkillOraColors.textPrimary,
@@ -404,7 +389,7 @@ class _GoalTag extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 36,
                     height: 36,
                     child: Center(
@@ -450,21 +435,18 @@ class _OrderedGoalTile extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 4, 2, 4),
-          decoration: BoxDecoration(
-            color: SkillOraColors.primarySoft,
-            borderRadius: BorderRadius.circular(SkillOraRadii.md),
-            border: Border.all(
-              color: isFirst
-                  ? SkillOraColors.primary
-                  : SkillOraColors.primaryMuted,
-            ),
+          padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
+          decoration: clayBoxDecoration(
+            radius: 16,
+            color: isFirst
+                ? SkillOraColors.primarySoft
+                : SkillOraColors.claySurface,
           ),
           child: Row(
             children: [
               ReorderableDragStartListener(
                 index: index,
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                   child: Icon(
                     Icons.drag_indicator_rounded,
@@ -499,7 +481,7 @@ class _OrderedGoalTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: SkillOraColors.textPrimary,
@@ -535,7 +517,7 @@ class _OrderedGoalTile extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onRemove,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 34,
                     height: 34,
                     child: Center(

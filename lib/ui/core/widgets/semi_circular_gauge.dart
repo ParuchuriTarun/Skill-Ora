@@ -164,7 +164,7 @@ class _SemiCircularGoalGaugeState extends State<SemiCircularGoalGauge> {
                     onTap: widget.onTapSettings,
                   )
                 else if (!widget.interactive)
-                  const Icon(
+                  Icon(
                     Icons.tune_rounded,
                     size: 16,
                     color: SkillOraColors.textTertiary,

@@ -85,7 +85,7 @@ class AvatarBannerCanvas extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
@@ -797,10 +797,10 @@ Future<void> showAvatarCustomizerSheet(
             children: [
               Row(
                 children: [
-                  const Icon(Icons.face_retouching_natural_rounded,
+                  Icon(Icons.face_retouching_natural_rounded,
                       color: SkillOraColors.primary),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Customize Avatar',
                       style: TextStyle(
@@ -928,10 +928,10 @@ Future<void> showSplashyCustomizerSheet(
             children: [
               Row(
                 children: [
-                  const Icon(Icons.water_drop_rounded,
+                  Icon(Icons.water_drop_rounded,
                       color: SkillOraColors.primary),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Customize Splashy',
                       style: TextStyle(
@@ -1050,7 +1050,7 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.9,

@@ -190,7 +190,7 @@ class SplashySpeechBubble extends StatelessWidget {
               ),
               child: TypewriterText(
                 text: text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   color: SkillOraColors.textPrimary,
@@ -208,7 +208,7 @@ class SplashySpeechBubble extends StatelessWidget {
                   child: Container(
                     width: 14,
                     height: 14,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: SkillOraColors.primarySoft,
                       border: Border(
                         top: BorderSide(
@@ -349,7 +349,6 @@ class _FloatingSplashyState extends State<FloatingSplashy>
   int _taps = 0;
   DateTime? _lastTapAt;
   String _label = 'High five!';
-  bool _showHi = false;
   bool _isCharging = false;
   Offset _dragOffset = Offset.zero;
   Offset _springFrom = Offset.zero;
@@ -467,7 +466,6 @@ class _FloatingSplashyState extends State<FloatingSplashy>
 
   void _playWave({required bool showHi}) {
     if (!mounted) return;
-    setState(() => _showHi = showHi);
     _wave.forward(from: 0);
   }
 
@@ -488,7 +486,6 @@ class _FloatingSplashyState extends State<FloatingSplashy>
       } else {
         _label = _cheers[(_taps - 1) % _cheers.length];
       }
-      _showHi = false;
       _tempCelebrate = true;
     });
     _syncCelebrateMorph();
@@ -976,12 +973,6 @@ class _FloatingSplashyState extends State<FloatingSplashy>
                       ),
                     ),
                   ),
-                  if (_showHi &&
-                      widget.mood == SplashyMood.wave &&
-                      celeb < 0.3 &&
-                      w > 0 &&
-                      w < 1)
-                    _hiBubble(layerH, w),
                   if (bursting)
                     ..._burst(h, _spin.isAnimating ? sp : t,
                         extra: _spin.isAnimating),
@@ -994,55 +985,10 @@ class _FloatingSplashyState extends State<FloatingSplashy>
     );
   }
 
-  /// The little "Hi!" that pops next to the waving flipper.
-  Widget _hiBubble(double layerH, double w) {
-    final pop = Curves.easeOutBack.transform((w / 0.12).clamp(0.0, 1.0));
-    final fade = w > 0.85 ? ((1 - w) / 0.15).clamp(0.0, 1.0) : 1.0;
-    final bob = math.sin(w * math.pi * 8) * 2.5;
-    return Positioned(
-      top: layerH * 0.16 + bob,
-      right: -34,
-      child: Opacity(
-        opacity: fade,
-        child: Transform.scale(
-          scale: pop,
-          alignment: Alignment.bottomLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-            decoration: BoxDecoration(
-              color: SkillOraColors.primary,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(14),
-                topRight: Radius.circular(14),
-                bottomRight: Radius.circular(14),
-                bottomLeft: Radius.circular(3),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: SkillOraColors.primary.withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: const Text(
-              'Hi!',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   List<Widget> _burst(double h, double t, {bool extra = false}) {
     final eased = Curves.easeOutCubic.transform(t);
     final count = extra ? 11 : 7;
-    final particles = List<Widget>.generate(count, (i) {
+    return List<Widget>.generate(count, (i) {
       final angle = (i / count) * 2 * math.pi - math.pi / 2;
       final dist = (extra ? 28 : 24) + h * (extra ? 0.72 : 0.62) * eased;
       return Positioned.fill(
@@ -1063,35 +1009,6 @@ class _FloatingSplashyState extends State<FloatingSplashy>
         ),
       );
     });
-
-    // Cheer label that rises above Splashy and fades out.
-    final labelOpacity = t < 0.15 ? t / 0.15 : 1 - ((t - 0.15) / 0.85);
-    final label = Positioned(
-      top: -4 - 22 * eased,
-      left: 0,
-      right: 0,
-      child: Center(
-        child: Opacity(
-          opacity: labelOpacity.clamp(0.0, 1.0),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: SkillOraColors.primary,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Text(
-              _label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return [...particles, label];
   }
 }
 
@@ -2312,12 +2229,12 @@ class PulseRings extends StatefulWidget {
     super.key,
     required this.child,
     this.size = 130,
-    this.color = SkillOraColors.primary,
+    this.color,
   });
 
   final Widget child;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   State<PulseRings> createState() => _PulseRingsState();
@@ -2357,7 +2274,7 @@ class _PulseRingsState extends State<PulseRings>
           RepaintBoundary(
             child: CustomPaint(
               size: Size.square(widget.size),
-              painter: _RingsPainter(_ctrl, widget.color),
+              painter: _RingsPainter(_ctrl, widget.color ?? SkillOraColors.primary),
             ),
           ),
           widget.child,

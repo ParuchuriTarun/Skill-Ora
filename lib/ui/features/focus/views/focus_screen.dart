@@ -46,7 +46,7 @@ class FocusScreen extends StatelessWidget {
                         Expanded(
                           child: Text(
                             vm.activeTopic,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: SkillOraColors.textPrimary,
@@ -157,7 +157,7 @@ class FocusScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Focus Today',
                                 style: TextStyle(
                                   fontSize: 13,
@@ -187,7 +187,7 @@ class FocusScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              Text(
                                 'Tasks Done',
                                 style: TextStyle(
                                   fontSize: 13,
@@ -230,7 +230,7 @@ class FocusScreen extends StatelessWidget {
                   children: [
                     ListTile(
                       onTap: () => _showAddTaskDialog(context, vm),
-                      leading: const Icon(Icons.task_alt_rounded,
+                      leading: Icon(Icons.task_alt_rounded,
                           color: SkillOraColors.primary),
                       title: const Text('No tasks yet'),
                       subtitle: const Text('Tap to add a study task'),
@@ -249,7 +249,7 @@ class FocusScreen extends StatelessWidget {
                 GroupedListContainer(
                   children: vm.sessions.take(5).map((s) {
                     return ListTile(
-                      leading: const Icon(Icons.check_circle_rounded,
+                      leading: Icon(Icons.check_circle_rounded,
                           color: SkillOraColors.primary, size: 20),
                       title: Text(
                         s.courseTitle,
@@ -304,7 +304,7 @@ class FocusScreen extends StatelessWidget {
             children: [
               Text(
                 '$mins min',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   color: SkillOraColors.primary,
@@ -508,12 +508,12 @@ class _TaskRow extends StatelessWidget {
           children: [
             Text(
               task.dueLabel,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12, color: SkillOraColors.textSecondary),
             ),
             if (task.priority == 2) ...[
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 'HIGH',
                 style: TextStyle(
                   fontSize: 10.5,
@@ -525,7 +525,7 @@ class _TaskRow extends StatelessWidget {
           ],
         ),
         trailing: IconButton(
-          icon: const Icon(Icons.delete_outline,
+          icon: Icon(Icons.delete_outline,
               size: 19, color: SkillOraColors.textTertiary),
           onPressed: () => vm.deleteTask(task.id),
         ),

@@ -2,23 +2,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../../../../data/repositories/skill_ora_repository.dart';
 import '../../../../data/services/sound_fx.dart';
 import '../../../../domain/models/focus_models.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/widgets/clay_widgets.dart';
 import '../../../core/widgets/progress_ring.dart';
+import '../../learn/widgets/activity_tracker_dialog.dart';
+import '../../shield/view_models/shield_view_model.dart';
 import '../view_models/life_view_model.dart';
 
 class LifeScreen extends StatefulWidget {
   const LifeScreen({
     super.key,
     required this.viewModel,
+    this.userProfile = const UserProfile(),
+    this.shieldVm,
     this.subTabListenable,
     this.onTabChanged,
     this.initialTab = 0,
   });
 
   final LifeViewModel viewModel;
+  final UserProfile userProfile;
+  final ShieldViewModel? shieldVm;
   final ValueListenable<int>? subTabListenable;
   final ValueChanged<int>? onTabChanged;
   final int initialTab;
@@ -31,11 +38,21 @@ class LifeScreenState extends State<LifeScreen> {
   late int _tab =
       (widget.subTabListenable?.value ?? widget.initialTab).clamp(0, 1);
   late final PageController _pageCtrl = PageController(initialPage: _tab);
-  int? _selectedStepDay;
 
   /// Invoked by the `+` button docked beside the bottom panel on Alarms.
   Future<void> openAddAlarm(BuildContext context) async {
     await _showAddAlarmDialog(context, widget.viewModel);
+  }
+
+  /// Invoked by the Activity & Saved Hours button docked beside the bottom panel on Walking.
+  Future<void> openActivityTracker(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    await showActivityTrackerDialog(
+      context,
+      lifeVm: widget.viewModel,
+      userProfile: widget.userProfile,
+      shieldVm: widget.shieldVm,
+    );
   }
 
   @override
@@ -81,10 +98,9 @@ class LifeScreenState extends State<LifeScreen> {
     super.dispose();
   }
 
-  String get _headerTitle => _tab == 0 ? 'Walking' : 'Alarms';
+  String get _headerTitle => 'Health';
 
-  IconData get _headerIcon =>
-      _tab == 0 ? Icons.directions_walk_rounded : Icons.alarm_rounded;
+  IconData get _headerIcon => Icons.favorite_rounded;
 
   @override
   Widget build(BuildContext context) {
@@ -129,12 +145,7 @@ class LifeScreenState extends State<LifeScreen> {
                       },
                       children: [
                         _LifeKeepAlive(
-                          child: _HealthTab(
-                            vm: vm,
-                            selectedDay: _selectedStepDay,
-                            onSelectDay: (idx) =>
-                                setState(() => _selectedStepDay = idx),
-                          ),
+                          child: _HealthTab(vm: vm),
                         ),
                         _LifeKeepAlive(
                           child: _AlarmsTab(
@@ -212,7 +223,7 @@ class LifeScreenState extends State<LifeScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text('Repeat (leave empty for one-time alarm):',
+              Text('Repeat (leave empty for one-time alarm):',
                   style: TextStyle(
                       fontSize: 12.5, color: SkillOraColors.textSecondary)),
               const SizedBox(height: 6),
@@ -295,56 +306,20 @@ class _LifeKeepAliveState extends State<_LifeKeepAlive>
 }
 
 class _HealthTab extends StatelessWidget {
-  const _HealthTab({
-    required this.vm,
-    required this.selectedDay,
-    required this.onSelectDay,
-  });
+  const _HealthTab({required this.vm});
 
   final LifeViewModel vm;
-  final int? selectedDay;
-  final ValueChanged<int> onSelectDay;
 
   @override
   Widget build(BuildContext context) {
     final s = vm.steps;
     final pct = (vm.stepProgress * 100).round();
-    final activeIdx =
-        selectedDay ?? (s.history.isNotEmpty ? s.history.length - 1 : 0);
 
     return RefreshIndicator(
       onRefresh: vm.refreshSteps,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 118),
         children: [
-          if (!s.hasPermission)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: SkillOraColors.surfaceAlt,
-                borderRadius: BorderRadius.circular(SkillOraRadii.lg),
-                border: Border.all(color: SkillOraColors.primary),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.directions_walk_rounded,
-                      color: SkillOraColors.primary),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Allow step tracking to count your steps.',
-                      style: TextStyle(fontSize: 13.5),
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: vm.requestPermissionsAndReload,
-                    child: const Text('Allow'),
-                  ),
-                ],
-              ),
-            ),
-
           // Signature Step Ring Hero
           Container(
             padding: const EdgeInsets.all(SkillOraSpacing.xl),
@@ -354,7 +329,7 @@ class _HealthTab extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Flexible(
+                    Flexible(
                       child: Text(
                         'Daily Steps',
                         maxLines: 1,
@@ -395,7 +370,7 @@ class _HealthTab extends StatelessWidget {
                       ),
                       Text(
                         '$pct% of daily goal',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
                           color: SkillOraColors.textSecondary,
                         ),
@@ -419,126 +394,24 @@ class _HealthTab extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: _HealthStat(
-                        label: 'Tracking',
-                        value: !s.hasSensor
-                            ? 'Off'
-                            : (s.hasPermission ? 'Live' : 'Allow'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          SoundFx.toggle();
+                          vm.toggleStepTracking();
+                        },
+                        child: _HealthStat(
+                          label: 'Tracking',
+                          value: !s.hasSensor
+                              ? 'Off'
+                              : (!s.hasPermission
+                                  ? 'Enable'
+                                  : (s.isTracking ? 'Live' : 'Paused')),
+                        ),
                       ),
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: SkillOraSpacing.md),
-
-          // Interactive 7-Day Step History
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: clayBoxDecoration(radius: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      'Last 7 Days',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: SkillOraColors.textSecondary,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (activeIdx >= 0 && activeIdx < s.history.length)
-                      Text(
-                        '${s.history[activeIdx].dayLabel}: ${NumberFormat('#,###').format(s.history[activeIdx].steps)} steps',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 112,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: List.generate(s.history.length, (i) {
-                      final pt = s.history[i];
-                      final isSelected = i == activeIdx;
-                      final maxS = vm.stepGoal.clamp(1000, 50000);
-                      final frac = (pt.steps / maxS).clamp(0.08, 1.0);
-                      return Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            onSelectDay(i);
-                          },
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Text(
-                                pt.steps >= 1000
-                                    ? '${(pt.steps / 1000).toStringAsFixed(1)}k'
-                                    : '${pt.steps}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: isSelected
-                                      ? SkillOraColors.textPrimary
-                                      : SkillOraColors.textTertiary,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w800
-                                      : FontWeight.w500,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Flexible(
-                                child: FractionallySizedBox(
-                                  heightFactor: frac,
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    width: isSelected ? 24 : 20,
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? SkillOraColors.primary
-                                          : SkillOraColors.surfaceAlt,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: isSelected
-                                          ? null
-                                          : Border.all(
-                                              color: SkillOraColors.border),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                pt.dayLabel,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isSelected
-                                      ? SkillOraColors.textPrimary
-                                      : SkillOraColors.textSecondary,
-                                  fontWeight: isSelected
-                                      ? FontWeight.w800
-                                      : FontWeight.w400,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
                 ),
               ],
             ),
@@ -555,7 +428,7 @@ class _HealthTab extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.water_drop_rounded,
+                    Icon(Icons.water_drop_rounded,
                         color: SkillOraColors.primary, size: 20),
                     const SizedBox(width: 8),
                     const Expanded(
@@ -674,7 +547,7 @@ class _HealthStat extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
               color: SkillOraColors.textSecondary, fontSize: 12),
         ),
       ],
@@ -717,7 +590,7 @@ class _AlarmsTab extends StatelessWidget {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Tap + to set an alarm.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: SkillOraColors.textSecondary),
@@ -761,7 +634,7 @@ class _AlarmsTab extends StatelessWidget {
                           '${alarm.label}  •  ${alarm.repeatSummary}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             color: SkillOraColors.textSecondary,
                           ),
@@ -782,7 +655,7 @@ class _AlarmsTab extends StatelessWidget {
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Delete alarm',
-                    icon: const Icon(Icons.delete_outline,
+                    icon: Icon(Icons.delete_outline,
                         color: SkillOraColors.textTertiary),
                     onPressed: () => vm.deleteAlarm(alarm.id),
                   ),
